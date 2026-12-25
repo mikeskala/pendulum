@@ -169,17 +169,17 @@ public sealed class DualPendulumModel
         double denominator2 = (m1 + m2) * l2 - m2 * l2 * cosD * cosD;
 
         double alpha1 = (
-            m2 * l1 * s.Omega1RadS * s.Omega1RadS * sinD * cosD
-            + m2 * g * Math.Cos(s.Theta2Rad) * sinD
-            + m2 * l2 * s.Omega2RadS * s.Omega2RadS * sinD
+            -m2 * l1 * s.Omega1RadS * s.Omega1RadS * sinD * cosD
+            + m2 * g * Math.Sin(s.Theta2Rad) * cosD
+            - m2 * l2 * s.Omega2RadS * s.Omega2RadS * sinD
             - (m1 + m2) * g * Math.Sin(s.Theta1Rad)
         ) / denominator1;
 
         double alpha2 = (
-            -m2 * l2 * s.Omega2RadS * s.Omega2RadS * sinD * cosD
+            m2 * l2 * s.Omega2RadS * s.Omega2RadS * sinD * cosD
             + (m1 + m2) * (
                 g * Math.Sin(s.Theta1Rad) * cosD
-                - l1 * s.Omega1RadS * s.Omega1RadS * sinD
+                + l1 * s.Omega1RadS * s.Omega1RadS * sinD
                 - g * Math.Sin(s.Theta2Rad))
         ) / denominator2;
 
@@ -240,9 +240,9 @@ public sealed class DualPendulumModel
         return new Kinematics(
             theta1 * 180.0 / Math.PI,
             theta2 * 180.0 / Math.PI,
-            yCom,
+            -yCom,
             vxCom,
-            vyCom,
+            -vyCom,
             theta1,
             theta2);
     }
