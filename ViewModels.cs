@@ -1,0 +1,384 @@
+using System;
+using System.ComponentModel;
+using System.Runtime.CompilerServices;
+
+namespace Pendulum.App;
+
+public abstract class ObservableObject : INotifyPropertyChanged
+{
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    protected void Set<T>(ref T field, T value, [CallerMemberName] string? name = null)
+    {
+        if (!Equals(field, value))
+        {
+            field = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+        }
+    }
+
+    protected void Notify([CallerMemberName] string? name = null)
+        => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+}
+
+public sealed class PendulumPanelViewModel : ObservableObject
+{
+    private readonly DualPendulumModel _model;
+    private bool _isSelected;
+    private bool _lockArms;
+    private bool _secondArmEnabled = true;
+    private double _angle1Degrees;
+    private double _angle2Degrees;
+    private double _heightMillimeters;
+    private double _horizontalSpeed;
+    private double _verticalSpeed;
+
+    public PendulumPanelViewModel(int number, DualPendulumModel model)
+    {
+        Number = number;
+        _model = model;
+        Refresh();
+    }
+
+    public int Number { get; }
+    public DualPendulumModel Model => _model;
+
+    public bool IsSelected
+    {
+        get => _isSelected;
+        set => Set(ref _isSelected, value);
+    }
+
+    public bool LockArms
+    {
+        get => _lockArms;
+        set
+        {
+            if (SetAndReturn(ref _lockArms, value))
+            {
+                SecondArmEnabled = true;
+                Notify(nameof(Mode));
+            }
+        }
+    }
+
+    public bool SecondArmEnabled
+    {
+        get => _secondArmEnabled;
+        set
+        {
+            if (SetAndReturn(ref _secondArmEnabled, value))
+            {
+                if (!value) LockArms = false;
+                Notify(nameof(Mode));
+            }
+        }
+    }
+
+    public PendulumMode Mode => LockArms
+        ? PendulumMode.LockedRigid
+        : SecondArmEnabled ? PendulumMode.FullDual : PendulumMode.UpperArmOnly;
+
+    public double Angle1Degrees { get => _angle1Degrees; private set => Set(ref _angle1Degrees, value); }
+    public double Angle2Degrees { get => _angle2Degrees; private set => Set(ref _angle2Degrees, value); }
+    public double HeightMillimeters { get => _heightMillimeters; private set => Set(ref _heightMillimeters, value); }
+    public double HorizontalSpeed { get => _horizontalSpeed; private set => Set(ref _horizontalSpeed, value); }
+    public double VerticalSpeed { get => _verticalSpeed; private set => Set(ref _verticalSpeed, value); }
+
+    public void Refresh()
+    {
+        var kinematics = _model.GetKinematics(Mode);
+        Angle1Degrees = kinematics.Angle1Degrees;
+        Angle2Degrees = kinematics.Angle2Degrees;
+        HeightMillimeters = kinematics.HeightMeters * 1000.0;
+        HorizontalSpeed = kinematics.HorizontalSpeedMps;
+        VerticalSpeed = kinematics.VerticalSpeedMps;
+    }
+
+    private bool SetAndReturn<T>(ref T field, T value, [CallerMemberName] string? name = null)
+    {
+        if (Equals(field, value)) return false;
+        field = value;
+        Notify(name);
+        return true;
+    }
+}
+
+public sealed class GaugeViewModel : ObservableObject
+{
+    private double _value;
+
+    public double Value
+    {
+        get => _value;
+        set
+        {
+            Set(ref _value, value);
+            Notify(nameof(Percentage));
+        }
+    }
+
+    public double Minimum { get; init; } = -5;
+    public double Maximum { get; init; } = 5;
+    public double Percentage => Math.Clamp((_value - Minimum) / (Maximum - Minimum) * 100.0, 0, 100);
+}
+
+public sealed class MainViewModel : ObservableObject
+{
+    private double _simulationSpeed = 1.0;
+    private double _length1Millimeters = 500;
+    private double _length2Millimeters = 500;
+    private double _weight1Kg = 1;
+    private double _weight2Kg = 1;
+    private double _angle1Degrees = 60;
+    private double _angle2Degrees = 60;
+    private double _delta = 0.1;
+    private string _deltaSelector = "Angle 1";
+    private double _friction;
+    private bool _gaugesVisible = true;
+    private bool _colorBySpeed;
+    private bool _isRunning;
+    private double _frameFps;
+    private double _selectedHeight;
+
+    private readonly PendulumPanelViewModel[] _panels;
+    private PendulumPanelViewModel _selectedPanel;
+
+    public MainViewModel()
+    {
+        var panel1Parameters = CreateParameters(1);
+        var panel2Parameters = CreateParameters(2);
+        var panel1 = new DualPendulumModel(panel1Parameters);
+        var panel2 = new DualPendulumModel(panel2Parameters);
+
+        Engine = new SimulationEngine(panel1, panel2);
+        _panels = new[]
+        {
+            new PendulumPanelViewModel(1, panel1),
+            new PendulumPanelViewModel(2, panel2)
+        };
+        _selectedPanel = _panels[0];
+        _selectedPanel.IsSelected = true;
+
+        HorizontalGauge = new GaugeViewModel { Minimum = -5, Maximum = 5 };
+        VerticalGauge = new GaugeViewModel { Minimum = -5, Maximum = 5 };
+
+        StartCommand = new RelayCommand(_ => { Engine.Start(); IsRunning = true; });
+        StopCommand = new RelayCommand(_ => { Engine.Stop(); IsRunning = false; });
+        ResetCommand = new RelayCommand(_ => Reset());
+        SelectPanelCommand = new RelayCommand(parameter => SelectPanel(Convert.ToInt32(parameter)));
+        StepCommand = new RelayCommand(StepNumeric); 
+    }
+
+    public SimulationEngine Engine { get; }
+    public PendulumPanelViewModel[] Panels => _panels;
+
+    public PendulumPanelViewModel SelectedPanel
+    {
+        get => _selectedPanel;
+        private set
+        {
+            if (SetAndReturn(ref _selectedPanel, value))
+            {
+                foreach (var panel in _panels)
+                    panel.IsSelected = ReferenceEquals(panel, value);
+                RefreshSelected();
+            }
+        }
+    }
+
+    public GaugeViewModel HorizontalGauge { get; }
+    public GaugeViewModel VerticalGauge { get; }
+
+    public RelayCommand StartCommand { get; }
+    public RelayCommand StopCommand { get; }
+    public RelayCommand ResetCommand { get; }
+    public RelayCommand SelectPanelCommand { get; }
+    public RelayCommand StepCommand { get; }
+
+    public double SimulationSpeed
+    {
+        get => _simulationSpeed;
+        set
+        {
+            var next = Math.Clamp(value, 0.1, 4.0);
+            Set(ref _simulationSpeed, next);
+            Engine.SimulationSpeed = next;
+        }
+    }
+
+    public double Length1Millimeters
+    {
+        get => _length1Millimeters;
+        set { Set(ref _length1Millimeters, Math.Clamp(value, 10, 2000)); RebuildParameters(); }
+    }
+
+    public double Length2Millimeters
+    {
+        get => _length2Millimeters;
+        set { Set(ref _length2Millimeters, Math.Clamp(value, 10, 2000)); RebuildParameters(); }
+    }
+
+    public double Weight1Kg
+    {
+        get => _weight1Kg;
+        set { Set(ref _weight1Kg, Math.Clamp(value, 0.001, 100)); RebuildParameters(); }
+    }
+
+    public double Weight2Kg
+    {
+        get => _weight2Kg;
+        set { Set(ref _weight2Kg, Math.Clamp(value, 0.001, 100)); RebuildParameters(); }
+    }
+
+    public double Angle1Degrees
+    {
+        get => _angle1Degrees;
+        set { Set(ref _angle1Degrees, Math.Clamp(value, -180, 180)); RebuildParameters(); }
+    }
+
+    public double Angle2Degrees
+    {
+        get => _angle2Degrees;
+        set { Set(ref _angle2Degrees, Math.Clamp(value, -180, 180)); RebuildParameters(); }
+    }
+
+    public double Delta
+    {
+        get => _delta;
+        set { Set(ref _delta, Math.Max(0, value)); RebuildParameters(); }
+    }
+
+    public string DeltaSelector
+    {
+        get => _deltaSelector;
+        set { Set(ref _deltaSelector, value); RebuildParameters(); }
+    }
+
+    public double Friction
+    {
+        get => _friction;
+        set { Set(ref _friction, Math.Max(0, value)); RebuildParameters(); }
+    }
+
+    public bool GaugesVisible { get => _gaugesVisible; set => Set(ref _gaugesVisible, value); }
+    public bool ColorBySpeed { get => _colorBySpeed; set => Set(ref _colorBySpeed, value); }
+    public bool IsRunning { get => _isRunning; private set => Set(ref _isRunning, value); }
+
+    public double FrameFps
+    {
+        get => _frameFps;
+        set => Set(ref _frameFps, value);
+    }
+
+    public double SelectedHeightMillimeters
+    {
+        get => _selectedHeight;
+        private set => Set(ref _selectedHeight, value);
+    }
+
+    public void Advance(double elapsedSeconds)
+    {
+        Engine.Advance(elapsedSeconds, _panels[0].Mode, _panels[1].Mode);
+        foreach (var panel in _panels) panel.Refresh();
+        RefreshSelected();
+    }
+
+    public void SelectPanel(int number)
+    {
+        var panel = Array.Find(_panels, p => p.Number == number);
+        if (panel != null) SelectedPanel = panel;
+    }
+
+    public void Reset()
+    {
+        Engine.Reset();
+        RebuildParameters(resetStates: true);
+        foreach (var panel in _panels) panel.Refresh();
+        RefreshSelected();
+        FrameFps = 0;
+    }
+
+    private void RefreshSelected()
+    {
+        SelectedHeightMillimeters = SelectedPanel.HeightMillimeters;
+        HorizontalGauge.Value = SelectedPanel.HorizontalSpeed;
+        VerticalGauge.Value = SelectedPanel.VerticalSpeed;
+    }
+
+    private PendulumParameters CreateParameters(int panelNumber)
+    {
+        double l1 = _length1Millimeters / 1000.0;
+        double l2 = _length2Millimeters / 1000.0;
+        double m1 = _weight1Kg;
+        double m2 = _weight2Kg;
+        double a1 = _angle1Degrees;
+        double a2 = _angle2Degrees;
+
+        if (panelNumber == 2)
+        {
+            switch (_deltaSelector)
+            {
+                case "Length 1": l1 += _delta / 1000.0; break;
+                case "Length 2": l2 += _delta / 1000.0; break;
+                case "Weight 1": m1 += _delta; break;
+                case "Weight 2": m2 += _delta; break;
+                case "Angle 1": a1 += _delta; break;
+                case "Angle 2": a2 += _delta; break;
+            }
+        }
+
+        return new PendulumParameters
+        {
+            Length1Meters = l1,
+            Length2Meters = l2,
+            Mass1Kg = m1,
+            Mass2Kg = m2,
+            Angle1Degrees = a1,
+            Angle2Degrees = a2,
+            Friction = _friction
+        };
+    }
+
+    private void RebuildParameters(bool resetStates = false)
+    {
+        ReplaceModel(_panels[0].Model, CreateParameters(1));
+        ReplaceModel(_panels[1].Model, CreateParameters(2));
+        if (resetStates) Engine.Reset();
+        foreach (var panel in _panels) panel.Refresh();
+    }
+
+    private static void ReplaceModel(DualPendulumModel target, PendulumParameters parameters)
+    {
+        target.ReplaceParameters(parameters);
+    }
+
+    private void StepNumeric(object? parameter)
+    {
+        if (parameter is not string text) return;
+        var parts = text.Split(':');
+        if (parts.Length != 2 || !double.TryParse(parts[1], out double amount)) return;
+
+        switch (parts[0])
+        {
+            case "Length1": Length1Millimeters += amount; break;
+            case "Length2": Length2Millimeters += amount; break;
+            case "Weight1": Weight1Kg += amount; break;
+            case "Weight2": Weight2Kg += amount; break;
+            case "Angle1": Angle1Degrees += amount; break;
+            case "Angle2": Angle2Degrees += amount; break;
+            case "Delta": Delta += amount; break;
+            case "Friction": Friction += amount; break;
+            case "SimulationSpeed": SimulationSpeed += amount; break;
+            case "TimeScale": SimulationSpeed += amount; break;
+        }
+    }
+
+    private bool SetAndReturn<T>(ref T field, T value, [CallerMemberName] string? name = null)
+    {
+        if (Equals(field, value)) return false;
+        field = value;
+        Notify(name);
+        return true;
+    }
+}

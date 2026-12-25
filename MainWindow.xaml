@@ -1,0 +1,84 @@
+﻿<Window x:Class="Pendulum.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:Pendulum.App"
+        Title="Dual Pendulum Laboratory" Height="780" Width="1180"
+        MinHeight="650" MinWidth="940" Background="#0B1220">
+    <Window.Resources>
+        <SolidColorBrush x:Key="PanelBrush" Color="#172238"/>
+        <SolidColorBrush x:Key="PanelBorder" Color="#33445F"/>
+        <SolidColorBrush x:Key="AccentBrush" Color="#50A7FF"/>
+        <SolidColorBrush x:Key="TextBrush" Color="#F2F6FC"/>
+        <Style TargetType="TextBlock"><Setter Property="Foreground" Value="{StaticResource TextBrush}"/><Setter Property="VerticalAlignment" Value="Center"/></Style>
+        <Style TargetType="TextBox"><Setter Property="Foreground" Value="{StaticResource TextBrush}"/><Setter Property="Background" Value="#111B2E"/><Setter Property="BorderBrush" Value="#455873"/><Setter Property="Padding" Value="5,3"/><Setter Property="VerticalContentAlignment" Value="Center"/></Style>
+        <Style TargetType="Button"><Setter Property="Foreground" Value="{StaticResource TextBrush}"/><Setter Property="Background" Value="#263B5A"/><Setter Property="BorderBrush" Value="#4A668C"/><Setter Property="Padding" Value="8,5"/><Setter Property="Cursor" Value="Hand"/></Style>
+        <Style TargetType="CheckBox"><Setter Property="Foreground" Value="{StaticResource TextBrush}"/><Setter Property="VerticalAlignment" Value="Center"/></Style>
+        <Style TargetType="Border" x:Key="SectionBorder"><Setter Property="Background" Value="{StaticResource PanelBrush}"/><Setter Property="BorderBrush" Value="{StaticResource PanelBorder}"/><Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="8"/><Setter Property="Padding" Value="10"/></Style>
+        <Style TargetType="ProgressBar"><Setter Property="Height" Value="12"/><Setter Property="Foreground" Value="{StaticResource AccentBrush}"/><Setter Property="Background" Value="#25324A"/><Setter Property="BorderThickness" Value="0"/></Style>
+    </Window.Resources>
+
+    <Grid Margin="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="1.25*" MinHeight="300"/><RowDefinition Height="*" MinHeight="260"/>
+        </Grid.RowDefinitions>
+
+        <Grid Grid.Row="0">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <Border Grid.Column="0" Style="{StaticResource SectionBorder}" Margin="0,0,6,6">
+                <Grid><Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                    <local:PendulumCanvasControl x:Name="Panel1Canvas" Grid.Row="0" Model="{Binding Panels[0].Model}" Mode="{Binding Panels[0].Mode}" IsSelected="{Binding Panels[0].IsSelected}" ColorBySpeed="{Binding ColorBySpeed}" MouseLeftButtonDown="SelectPanel1" ToolTip="Click to select panel 1 for telemetry and gauges."/>
+                    <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,8,0,0">
+                        <TextBlock Text="Angle: " FontWeight="SemiBold"/><TextBox Text="{Binding Panels[0].Angle1Degrees, StringFormat={}{0:F2}°, Mode=OneWay}" IsReadOnly="True" MinWidth="85" Margin="4,0,14,0" ToolTip="Live angle of pendulum 1."/>
+                        <TextBlock Text="Height: "/><TextBox Text="{Binding Panels[0].HeightMillimeters, StringFormat={}{0:F1} mm, Mode=OneWay}" IsReadOnly="True" MinWidth="110" Margin="4,0,14,0" ToolTip="Center-of-gravity height above the pivot."/>
+                        <CheckBox Content="Second arm" IsChecked="{Binding Panels[0].SecondArmEnabled}" ToolTip="Turn the second arm and mass on or off."/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+            <Border Grid.Column="1" Style="{StaticResource SectionBorder}" Margin="6,0,0,6">
+                <Grid><Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                    <local:PendulumCanvasControl x:Name="Panel2Canvas" Grid.Row="0" Model="{Binding Panels[1].Model}" Mode="{Binding Panels[1].Mode}" IsSelected="{Binding Panels[1].IsSelected}" ColorBySpeed="{Binding ColorBySpeed}" MouseLeftButtonDown="SelectPanel2" ToolTip="Click to select panel 2 for telemetry and gauges."/>
+                    <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,8,0,0">
+                        <TextBlock Text="Angle: " FontWeight="SemiBold"/><TextBox Text="{Binding Panels[1].Angle1Degrees, StringFormat={}{0:F2}°, Mode=OneWay}" IsReadOnly="True" MinWidth="85" Margin="4,0,14,0" ToolTip="Live angle of pendulum 1."/>
+                        <TextBlock Text="Height: "/><TextBox Text="{Binding Panels[1].HeightMillimeters, StringFormat={}{0:F1} mm, Mode=OneWay}" IsReadOnly="True" MinWidth="110" Margin="4,0,14,0" ToolTip="Center-of-gravity height above the pivot."/>
+                        <CheckBox Content="Second arm" IsChecked="{Binding Panels[1].SecondArmEnabled}" ToolTip="Turn the second arm and mass on or off."/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <Grid Grid.Row="1" Margin="0,6,0,0">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="280"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <Border Grid.Column="0" Style="{StaticResource SectionBorder}" Margin="0,0,6,0">
+                <StackPanel>
+                    <TextBlock Text="Selected Pendulum" FontSize="16" FontWeight="Bold" Margin="0,0,0,12"/>
+                    <TextBlock Text="Horizontal speed"/><TextBox Text="{Binding SelectedPanel.HorizontalSpeed, StringFormat={}{0:F3} m/s, Mode=OneWay}" IsReadOnly="True" Margin="0,4,0,6" ToolTip="Live horizontal center-of-gravity speed."/><ProgressBar Value="{Binding HorizontalGauge.Percentage, Mode=OneWay}" Visibility="{Binding GaugesVisible, Converter={StaticResource BooleanToVisibilityConverter}}" Margin="0,0,0,10" ToolTip="Horizontal speed gauge."/>
+                    <TextBlock Text="Vertical speed"/><TextBox Text="{Binding SelectedPanel.VerticalSpeed, StringFormat={}{0:F3} m/s, Mode=OneWay}" IsReadOnly="True" Margin="0,4,0,6" ToolTip="Live vertical center-of-gravity speed."/><ProgressBar Value="{Binding VerticalGauge.Percentage, Mode=OneWay}" Visibility="{Binding GaugesVisible, Converter={StaticResource BooleanToVisibilityConverter}}" Margin="0,0,0,10" ToolTip="Vertical speed gauge."/>
+                    <StackPanel Orientation="Horizontal"><TextBlock Text="Rendered FPS:" FontWeight="SemiBold"/><TextBox Text="{Binding FrameFps, StringFormat={}{0:F1}, Mode=OneWay}" IsReadOnly="True" MinWidth="70" Margin="8,0,0,0" ToolTip="Measured rendering frame rate."/></StackPanel>
+                </StackPanel>
+            </Border>
+
+            <Border Grid.Column="1" Style="{StaticResource SectionBorder}" Margin="6,0,0,0">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,10">
+                        <Button Content="▶ Start" Command="{Binding StartCommand}" ToolTip="Start fixed-step physics and live rendering." Margin="0,0,6,0"/><Button Content="■ Stop" Command="{Binding StopCommand}" ToolTip="Pause physics while preserving state." Margin="0,0,6,0"/><Button Content="↺ Reset" Command="{Binding ResetCommand}" ToolTip="Stop and restore all defaults and initial states."/>
+                    </StackPanel>
+
+                    <Grid>
+                        <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+                        <Grid Grid.Row="0" Grid.Column="0" Margin="5"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="72"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><StackPanel Grid.Column="0" Margin="0,0,8,0" VerticalAlignment="Center"><TextBlock Text="Time scale"/><TextBlock Text="(real time)" FontSize="10" Foreground="#A9B5C7"/></StackPanel><TextBox Grid.Column="1" Text="{Binding SimulationSpeed, UpdateSourceTrigger=PropertyChanged, StringFormat={}{0:F1}}" ToolTip="0.1× to 4.0× real time."/><StackPanel Grid.Column="2" Orientation="Horizontal"><Button Content="−" Width="28" Command="{Binding StepCommand}" CommandParameter="SimulationSpeed:-0.1"/><Button Content="＋" Width="28" Command="{Binding StepCommand}" CommandParameter="SimulationSpeed:0.1"/></StackPanel></Grid>
+                        <Grid Grid.Row="0" Grid.Column="1" Margin="5"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="72"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="Length 1 mm" Margin="0,0,8,0"/><TextBox Grid.Column="1" Text="{Binding Length1Millimeters, UpdateSourceTrigger=PropertyChanged, StringFormat={}{0:F1}}" ToolTip="Upper arm length in millimeters."/><StackPanel Grid.Column="2" Orientation="Horizontal"><Button Content="−" Width="28" Command="{Binding StepCommand}" CommandParameter="Length1:-10"/><Button Content="＋" Width="28" Command="{Binding StepCommand}" CommandParameter="Length1:10"/></StackPanel></Grid>
+                        <Grid Grid.Row="0" Grid.Column="2" Margin="5"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="72"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="Length 2 mm" Margin="0,0,8,0"/><TextBox Grid.Column="1" Text="{Binding Length2Millimeters, UpdateSourceTrigger=PropertyChanged, StringFormat={}{0:F1}}" ToolTip="Lower arm length in millimeters."/><StackPanel Grid.Column="2" Orientation="Horizontal"><Button Content="−" Width="28" Command="{Binding StepCommand}" CommandParameter="Length2:-10"/><Button Content="＋" Width="28" Command="{Binding StepCommand}" CommandParameter="Length2:10"/></StackPanel></Grid>
+                        <Grid Grid.Row="1" Grid.Column="0" Margin="5"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="72"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="Weight 1 kg" Margin="0,0,8,0"/><TextBox Grid.Column="1" Text="{Binding Weight1Kg, UpdateSourceTrigger=PropertyChanged, StringFormat={}{0:F3}}" ToolTip="Upper mass in kilograms."/><StackPanel Grid.Column="2" Orientation="Horizontal"><Button Content="−" Width="28" Command="{Binding StepCommand}" CommandParameter="Weight1:-0.1"/><Button Content="＋" Width="28" Command="{Binding StepCommand}" CommandParameter="Weight1:0.1"/></StackPanel></Grid>
+                        <Grid Grid.Row="1" Grid.Column="1" Margin="5"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="72"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="Weight 2 kg" Margin="0,0,8,0"/><TextBox Grid.Column="1" Text="{Binding Weight2Kg, UpdateSourceTrigger=PropertyChanged, StringFormat={}{0:F3}}" ToolTip="Lower mass in kilograms."/><StackPanel Grid.Column="2" Orientation="Horizontal"><Button Content="−" Width="28" Command="{Binding StepCommand}" CommandParameter="Weight2:-0.1"/><Button Content="＋" Width="28" Command="{Binding StepCommand}" CommandParameter="Weight2:0.1"/></StackPanel></Grid>
+                        <Grid Grid.Row="1" Grid.Column="2" Margin="5"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="72"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="Angle 1°" Margin="0,0,8,0"/><TextBox Grid.Column="1" Text="{Binding Angle1Degrees, UpdateSourceTrigger=PropertyChanged, StringFormat={}{0:F1}}" ToolTip="Upper arm angle from downward vertical."/><StackPanel Grid.Column="2" Orientation="Horizontal"><Button Content="−" Width="28" Command="{Binding StepCommand}" CommandParameter="Angle1:-1"/><Button Content="＋" Width="28" Command="{Binding StepCommand}" CommandParameter="Angle1:1"/></StackPanel></Grid>
+                        <Grid Grid.Row="2" Grid.Column="0" Margin="5"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="72"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="Angle 2°" Margin="0,0,8,0"/><TextBox Grid.Column="1" Text="{Binding Angle2Degrees, UpdateSourceTrigger=PropertyChanged, StringFormat={}{0:F1}}" ToolTip="Lower arm angle from downward vertical."/><StackPanel Grid.Column="2" Orientation="Horizontal"><Button Content="−" Width="28" Command="{Binding StepCommand}" CommandParameter="Angle2:-1"/><Button Content="＋" Width="28" Command="{Binding StepCommand}" CommandParameter="Angle2:1"/></StackPanel></Grid>
+                        <Grid Grid.Row="2" Grid.Column="1" Margin="5"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="72"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="Delta" Margin="0,0,8,0"/><TextBox Grid.Column="1" Text="{Binding Delta, UpdateSourceTrigger=PropertyChanged, StringFormat={}{0:F3}}" ToolTip="Difference added only to panel 2."/><StackPanel Grid.Column="2" Orientation="Horizontal"><Button Content="−" Width="28" Command="{Binding StepCommand}" CommandParameter="Delta:-0.1"/><Button Content="＋" Width="28" Command="{Binding StepCommand}" CommandParameter="Delta:0.1"/></StackPanel></Grid>
+                        <Grid Grid.Row="2" Grid.Column="2" Margin="5"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><TextBlock Text="Apply delta" Margin="0,0,8,0"/><ComboBox Grid.Column="1" SelectedItem="{Binding DeltaSelector, UpdateSourceTrigger=PropertyChanged}" ToolTip="Choose the parameter changed on panel 2."><ComboBoxItem Content="Length 1"/><ComboBoxItem Content="Length 2"/><ComboBoxItem Content="Weight 1"/><ComboBoxItem Content="Weight 2"/><ComboBoxItem Content="Angle 1"/><ComboBoxItem Content="Angle 2"/></ComboBox></Grid>
+                        <Grid Grid.Row="3" Grid.Column="0" Margin="5"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="72"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="Friction" Margin="0,0,8,0"/><TextBox Grid.Column="1" Text="{Binding Friction, UpdateSourceTrigger=PropertyChanged, StringFormat={}{0:F3}}" ToolTip="Velocity damping coefficient."/><StackPanel Grid.Column="2" Orientation="Horizontal"><Button Content="−" Width="28" Command="{Binding StepCommand}" CommandParameter="Friction:-0.01"/><Button Content="＋" Width="28" Command="{Binding StepCommand}" CommandParameter="Friction:0.01"/></StackPanel></Grid>
+                        <StackPanel Grid.Row="3" Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center"><CheckBox Content="Gauges" IsChecked="{Binding GaugesVisible}" ToolTip="Show or hide speed gauges." Margin="0,0,12,0"/><CheckBox Content="Color by speed" IsChecked="{Binding ColorBySpeed}" ToolTip="Color masses according to center-of-gravity speed."/></StackPanel>
+                    </Grid>
+                </DockPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</Window>

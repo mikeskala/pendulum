@@ -1,0 +1,22 @@
+# Build outputs
+[Bb]in/
+[Oo]bj/
+
+# Visual Studio / VS Code
+.vs/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+
+# Debug artifacts
+*.pdb
+*.ilk
+*.aps
+*.ncb
+*.opensdf
+*.sdf
+
+# OS-generated files
+Thumbs.db
+.DS_Store

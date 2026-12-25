@@ -1,0 +1,54 @@
+Pendulum
+
+
+I want you to plan a windows application that simulates a dual pendulum.
+Ask questions to fill in gaps or contradictions you may find.
+I will have:
+Two identical panels each simulate a Pendulum.
+Two in order to show small cheohic differences that emerge after some time.
+In each panel:
+- A Dual Pendulum.
+Toggles: 
+- lock - locks the second pendulum to the first (sumulate a single medelum)
+Input boxes: Read only
+angle: of Pendulum 1
+height: of Pendulum 1 center of gravity
+
+Third pannel for selected Pendulum controls:
+------------------------
+Read only:
+horizontal & vertical speed: of Pendulum center of gravity
+FPS: simulation frames
+Gages:
+horizontal & vertical speed
+
+Forth pannel for common controls:
+------------------------
+Buttons: Start / Stop, Reset (to default)
+Input boxes:
+speed - Hz (sim ticks per second)
+length (1&2) - pendelum arm length in mm
+weight (1&2) - pendelum wight in kg
+angle (1&2): of pendelum
+heigh (1&2): of pendelum center of gravity (read only)
+delta: small value to add to pedelum 2
+- delta selector: (length (1&2), weight(1&2), angle 1, angle 2)
+friction: default is zero
+  
+Toggles
+second pendulum on/off
+gages on/off
+Pendulum color by speed on/off
+
+Spec:
+app should be effecient to produce at least 60 fpf
+angle, height, horizontal & vertical speed boxes are interactive (display value during simulation)
+all controlls have a tool tip
+app can be resized while working
+input boxes have a + & - buttons for fast increade decrease
+
+Show the plan, show a class diagram, show UI wire frame
+do not implement yet
+
+
+
