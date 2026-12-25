@@ -127,12 +127,11 @@ public sealed class MainViewModel : ObservableObject
 {
     private double _simulationSpeed = 1.0;
     private double _length1Millimeters = 500;
-    private double _length2Millimeters = 500;
+    private double _length2Millimeters = 300;
     private double _weight1Kg = 1;
-    private double _weight2Kg = 1;
-    private double _angle1Degrees = 60;
-    private double _angle2Degrees = 60;
-    private double _delta = 0.1;
+    private double _weight2Kg = 0.4;
+    private double _startingAngleDegrees = 80;
+    private double _delta;
     private string _deltaSelector = "Angle 1";
     private double _friction;
     private bool _gaugesVisible = true;
@@ -231,22 +230,16 @@ public sealed class MainViewModel : ObservableObject
         set { Set(ref _weight2Kg, Math.Clamp(value, 0.001, 100)); RebuildParameters(); }
     }
 
-    public double Angle1Degrees
+    public double StartingAngleDegrees
     {
-        get => _angle1Degrees;
-        set { Set(ref _angle1Degrees, Math.Clamp(value, -180, 180)); RebuildParameters(); }
-    }
-
-    public double Angle2Degrees
-    {
-        get => _angle2Degrees;
-        set { Set(ref _angle2Degrees, Math.Clamp(value, -180, 180)); RebuildParameters(); }
+        get => _startingAngleDegrees;
+        set { Set(ref _startingAngleDegrees, Math.Clamp(value, -180, 180)); RebuildParameters(); }
     }
 
     public double Delta
     {
         get => _delta;
-        set { Set(ref _delta, Math.Max(0, value)); RebuildParameters(); }
+        set { Set(ref _delta, value); RebuildParameters(); }
     }
 
     public string DeltaSelector
@@ -312,19 +305,18 @@ public sealed class MainViewModel : ObservableObject
         double l2 = _length2Millimeters / 1000.0;
         double m1 = _weight1Kg;
         double m2 = _weight2Kg;
-        double a1 = _angle1Degrees;
-        double a2 = _angle2Degrees;
+        double a1 = _startingAngleDegrees;
+        double a2 = _startingAngleDegrees;
 
         if (panelNumber == 2)
         {
             switch (_deltaSelector)
             {
-                case "Length 1": l1 += _delta / 1000.0; break;
-                case "Length 2": l2 += _delta / 1000.0; break;
-                case "Weight 1": m1 += _delta; break;
-                case "Weight 2": m2 += _delta; break;
+                case "Length 1": l1 = Math.Max(0.01, l1 + _delta / 1000.0); break;
+                case "Length 2": l2 = Math.Max(0.01, l2 + _delta / 1000.0); break;
+                case "Weight 1": m1 = Math.Max(0.001, m1 + _delta); break;
+                case "Weight 2": m2 = Math.Max(0.001, m2 + _delta); break;
                 case "Angle 1": a1 += _delta; break;
-                case "Angle 2": a2 += _delta; break;
             }
         }
 
@@ -365,8 +357,7 @@ public sealed class MainViewModel : ObservableObject
             case "Length2": Length2Millimeters += amount; break;
             case "Weight1": Weight1Kg += amount; break;
             case "Weight2": Weight2Kg += amount; break;
-            case "Angle1": Angle1Degrees += amount; break;
-            case "Angle2": Angle2Degrees += amount; break;
+            case "StartingAngle": StartingAngleDegrees += amount; break;
             case "Delta": Delta += amount; break;
             case "Friction": Friction += amount; break;
             case "SimulationSpeed": SimulationSpeed += amount; break;

@@ -1,0 +1,108 @@
+param(
+    [string]$BuildDirectory = (Join-Path (Split-Path $PSScriptRoot -Parent) 'bin/Debug/net8.0-windows')
+)
+
+$ErrorActionPreference = 'Stop'
+if ([System.Threading.Thread]::CurrentThread.ApartmentState -ne 'STA') {
+    throw 'Run this check in an STA PowerShell session.'
+}
+
+Add-Type -AssemblyName PresentationFramework
+Add-Type -Path (Join-Path $BuildDirectory 'Pendulum.App.dll')
+$application = [Pendulum.App.App]::new()
+$application.InitializeComponent()
+$window = [Pendulum.App.MainWindow]::new()
+
+function Assert-Equal($Name, $Actual, $Expected) {
+    if ($Actual -ne $Expected) {
+        throw "${Name}: expected '$Expected', got '$Actual'"
+    }
+}
+
+function Assert-Near($Name, $Actual, $Expected) {
+    if ([Math]::Abs($Actual - $Expected) -gt 1e-9) {
+        throw "${Name}: expected '$Expected', got '$Actual'"
+    }
+}
+
+function Get-MassRadii($Canvas) {
+    $visual = [System.Windows.Media.DrawingVisual]::new()
+    $context = $visual.RenderOpen()
+    $render = [Pendulum.App.PendulumCanvasControl].GetMethod('OnRender', [System.Reflection.BindingFlags]'Instance,NonPublic')
+    [void]$render.Invoke($Canvas, @($context))
+    $context.Close()
+    $ellipses = @($visual.Drawing.Children | Where-Object {
+        $_ -is [System.Windows.Media.GeometryDrawing] -and $_.Geometry -is [System.Windows.Media.EllipseGeometry]
+    })
+    Assert-Equal 'rendered pivot and masses' $ellipses.Count 3
+    return @($ellipses[1].Geometry.RadiusX, $ellipses[2].Geometry.RadiusX)
+}
+
+try {
+    $window.Show()
+    $window.UpdateLayout()
+    $selector = $window.FindName('DeltaSelectorControl')
+    $viewModel = $window.DataContext
+    Assert-Equal 'default selection' $selector.SelectedValue 'Angle 1'
+    Assert-Equal 'default starting angle' $viewModel.StartingAngleDegrees 80
+    Assert-Equal 'default lower length' $viewModel.Length2Millimeters 300
+    Assert-Equal 'default lower weight' $viewModel.Weight2Kg 0.4
+    Assert-Equal 'default delta' $viewModel.Delta 0
+    Assert-Equal 'selector option count' $selector.Items.Count 5
+    Assert-Equal 'removed lower angle option' @($selector.Items | Where-Object Content -eq 'Angle 2').Count 0
+
+    $canvas = $window.FindName('Panel1Canvas')
+    $firstRadii = Get-MassRadii $canvas
+    Assert-Near 'mass radii reflect default weights' ($firstRadii[1] / $firstRadii[0]) 0.4
+
+    $viewModel.StartingAngleDegrees = 45
+    $viewModel.Delta = 2
+    foreach ($choice in @('Length 1', 'Length 2', 'Weight 1', 'Weight 2', 'Angle 1')) {
+        $selector.SelectedValue = $choice
+        Assert-Equal 'selection updates view model' $viewModel.DeltaSelector $choice
+        $first = $viewModel.Panels[0].Model.Parameters
+        $second = $viewModel.Panels[1].Model.Parameters
+        Assert-Equal 'panel 1 upper angle' $first.Angle1Degrees 45
+        Assert-Equal 'panel 1 lower angle' $first.Angle2Degrees 45
+        Assert-Equal 'panel 2 upper angle' $second.Angle1Degrees $(if ($choice -eq 'Angle 1') { 47 } else { 45 })
+        Assert-Equal 'panel 2 lower angle' $second.Angle2Degrees 45
+        Assert-Equal 'panel 2 upper length' $second.Length1Meters $(if ($choice -eq 'Length 1') { 0.502 } else { 0.5 })
+        Assert-Near 'panel 2 lower length' $second.Length2Meters $(if ($choice -eq 'Length 2') { 0.302 } else { 0.3 })
+        Assert-Equal 'panel 2 upper weight' $second.Mass1Kg $(if ($choice -eq 'Weight 1') { 3 } else { 1 })
+        Assert-Near 'panel 2 lower weight' $second.Mass2Kg $(if ($choice -eq 'Weight 2') { 2.4 } else { 0.4 })
+    }
+
+    $selector.SelectedValue = 'Weight 2'
+    $secondRadii = Get-MassRadii ($window.FindName('Panel2Canvas'))
+    Assert-Near 'equal masses have equal radii across panels' $secondRadii[0] $firstRadii[0]
+    Assert-Near 'changed weight has proportional radius' ($secondRadii[1] / $secondRadii[0]) 2.4
+
+    $selector.SelectedValue = 'Angle 1'
+    $viewModel.Delta = -0.2
+    Assert-Near 'negative delta is retained' $viewModel.Delta -0.2
+    Assert-Near 'negative angle delta' $viewModel.Panels[1].Model.Parameters.Angle1Degrees 44.8
+    $selector.SelectedValue = 'Weight 2'
+    Assert-Near 'negative weight delta' $viewModel.Panels[1].Model.Parameters.Mass2Kg 0.2
+    Assert-Near 'panel 1 weight unchanged' $viewModel.Panels[0].Model.Parameters.Mass2Kg 0.4
+    $viewModel.Delta = -10
+    Assert-Near 'minimum weight' $viewModel.Panels[1].Model.Parameters.Mass2Kg 0.001
+    $selector.SelectedValue = 'Length 2'
+    $viewModel.Delta = -400
+    Assert-Near 'minimum length' $viewModel.Panels[1].Model.Parameters.Length2Meters 0.01
+    $viewModel.Delta = 0
+    $viewModel.StepCommand.Execute('Delta:-0.1')
+    Assert-Near 'negative delta stepper' $viewModel.Delta -0.1
+
+    $viewModel.StepCommand.Execute('StartingAngle:1')
+    Assert-Equal 'starting angle stepper' $viewModel.StartingAngleDegrees 46
+    $viewModel.DeltaSelector = 'Weight 1'
+    Assert-Equal 'view model updates selection' $selector.SelectedValue 'Weight 1'
+    $selector.IsDropDownOpen = $true
+    $window.UpdateLayout()
+    Assert-Equal 'dropdown opens' $selector.IsDropDownOpen $true
+    Write-Output 'WPF control checks passed.'
+}
+finally {
+    $window.Close()
+    $application.Shutdown()
+}

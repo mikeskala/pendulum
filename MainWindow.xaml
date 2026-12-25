@@ -15,6 +15,58 @@
         <Style TargetType="CheckBox"><Setter Property="Foreground" Value="{StaticResource TextBrush}"/><Setter Property="VerticalAlignment" Value="Center"/></Style>
         <Style TargetType="Border" x:Key="SectionBorder"><Setter Property="Background" Value="{StaticResource PanelBrush}"/><Setter Property="BorderBrush" Value="{StaticResource PanelBorder}"/><Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="8"/><Setter Property="Padding" Value="10"/></Style>
         <Style TargetType="ProgressBar"><Setter Property="Height" Value="12"/><Setter Property="Foreground" Value="{StaticResource AccentBrush}"/><Setter Property="Background" Value="#25324A"/><Setter Property="BorderThickness" Value="0"/></Style>
+        <Style TargetType="ComboBoxItem">
+            <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+            <Setter Property="Background" Value="#111B2E"/>
+            <Setter Property="Padding" Value="8,5"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBoxItem">
+                        <Border x:Name="ItemBorder" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="ItemBorder" Property="Background" Value="#344D70"/></Trigger>
+                            <Trigger Property="IsSelected" Value="True"><Setter TargetName="ItemBorder" Property="Background" Value="#263B5A"/></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="ComboBox">
+            <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+            <Setter Property="Background" Value="#111B2E"/>
+            <Setter Property="BorderBrush" Value="#455873"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Height" Value="30"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBox">
+                        <Grid>
+                            <ToggleButton x:Name="DropDownToggle" Focusable="False" IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
+                                <ToggleButton.Template>
+                                    <ControlTemplate TargetType="ToggleButton">
+                                        <Border x:Name="ToggleBorder" Background="{Binding Background, RelativeSource={RelativeSource AncestorType=ComboBox}}" BorderBrush="{Binding BorderBrush, RelativeSource={RelativeSource AncestorType=ComboBox}}" BorderThickness="1">
+                                            <Path Data="M 0 0 L 4 4 L 8 0" Stroke="#D5E2F3" StrokeThickness="1.5" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="ToggleBorder" Property="BorderBrush" Value="#50A7FF"/></Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </ToggleButton.Template>
+                            </ToggleButton>
+                            <ContentPresenter Margin="8,0,26,0" VerticalAlignment="Center" IsHitTestVisible="False" Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"/>
+                            <Popup x:Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom" AllowsTransparency="True" Focusable="False" PopupAnimation="Fade">
+                                <Border Background="#111B2E" BorderBrush="#455873" BorderThickness="1" MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}" MaxHeight="240">
+                                    <ScrollViewer CanContentScroll="True"><ItemsPresenter/></ScrollViewer>
+                                </Border>
+                            </Popup>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </Window.Resources>
 
     <Grid Margin="12">
@@ -70,10 +122,9 @@
                         <Grid Grid.Row="0" Grid.Column="2" Margin="5"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="72"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="Length 2 mm" Margin="0,0,8,0"/><TextBox Grid.Column="1" Text="{Binding Length2Millimeters, UpdateSourceTrigger=PropertyChanged, StringFormat={}{0:F1}}" ToolTip="Lower arm length in millimeters."/><StackPanel Grid.Column="2" Orientation="Horizontal"><Button Content="−" Width="28" Command="{Binding StepCommand}" CommandParameter="Length2:-10"/><Button Content="＋" Width="28" Command="{Binding StepCommand}" CommandParameter="Length2:10"/></StackPanel></Grid>
                         <Grid Grid.Row="1" Grid.Column="0" Margin="5"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="72"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="Weight 1 kg" Margin="0,0,8,0"/><TextBox Grid.Column="1" Text="{Binding Weight1Kg, UpdateSourceTrigger=PropertyChanged, StringFormat={}{0:F3}}" ToolTip="Upper mass in kilograms."/><StackPanel Grid.Column="2" Orientation="Horizontal"><Button Content="−" Width="28" Command="{Binding StepCommand}" CommandParameter="Weight1:-0.1"/><Button Content="＋" Width="28" Command="{Binding StepCommand}" CommandParameter="Weight1:0.1"/></StackPanel></Grid>
                         <Grid Grid.Row="1" Grid.Column="1" Margin="5"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="72"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="Weight 2 kg" Margin="0,0,8,0"/><TextBox Grid.Column="1" Text="{Binding Weight2Kg, UpdateSourceTrigger=PropertyChanged, StringFormat={}{0:F3}}" ToolTip="Lower mass in kilograms."/><StackPanel Grid.Column="2" Orientation="Horizontal"><Button Content="−" Width="28" Command="{Binding StepCommand}" CommandParameter="Weight2:-0.1"/><Button Content="＋" Width="28" Command="{Binding StepCommand}" CommandParameter="Weight2:0.1"/></StackPanel></Grid>
-                        <Grid Grid.Row="1" Grid.Column="2" Margin="5"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="72"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="Angle 1°" Margin="0,0,8,0"/><TextBox Grid.Column="1" Text="{Binding Angle1Degrees, UpdateSourceTrigger=PropertyChanged, StringFormat={}{0:F1}}" ToolTip="Upper arm angle from downward vertical."/><StackPanel Grid.Column="2" Orientation="Horizontal"><Button Content="−" Width="28" Command="{Binding StepCommand}" CommandParameter="Angle1:-1"/><Button Content="＋" Width="28" Command="{Binding StepCommand}" CommandParameter="Angle1:1"/></StackPanel></Grid>
-                        <Grid Grid.Row="2" Grid.Column="0" Margin="5"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="72"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="Angle 2°" Margin="0,0,8,0"/><TextBox Grid.Column="1" Text="{Binding Angle2Degrees, UpdateSourceTrigger=PropertyChanged, StringFormat={}{0:F1}}" ToolTip="Lower arm angle from downward vertical."/><StackPanel Grid.Column="2" Orientation="Horizontal"><Button Content="−" Width="28" Command="{Binding StepCommand}" CommandParameter="Angle2:-1"/><Button Content="＋" Width="28" Command="{Binding StepCommand}" CommandParameter="Angle2:1"/></StackPanel></Grid>
-                        <Grid Grid.Row="2" Grid.Column="1" Margin="5"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="72"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="Delta" Margin="0,0,8,0"/><TextBox Grid.Column="1" Text="{Binding Delta, UpdateSourceTrigger=PropertyChanged, StringFormat={}{0:F3}}" ToolTip="Difference added only to panel 2."/><StackPanel Grid.Column="2" Orientation="Horizontal"><Button Content="−" Width="28" Command="{Binding StepCommand}" CommandParameter="Delta:-0.1"/><Button Content="＋" Width="28" Command="{Binding StepCommand}" CommandParameter="Delta:0.1"/></StackPanel></Grid>
-                        <Grid Grid.Row="2" Grid.Column="2" Margin="5"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><TextBlock Text="Apply delta" Margin="0,0,8,0"/><ComboBox Grid.Column="1" SelectedItem="{Binding DeltaSelector, UpdateSourceTrigger=PropertyChanged}" ToolTip="Choose the parameter changed on panel 2."><ComboBoxItem Content="Length 1"/><ComboBoxItem Content="Length 2"/><ComboBoxItem Content="Weight 1"/><ComboBoxItem Content="Weight 2"/><ComboBoxItem Content="Angle 1"/><ComboBoxItem Content="Angle 2"/></ComboBox></Grid>
+                        <Grid Grid.Row="1" Grid.Column="2" Margin="5"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="72"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="Angle °" Margin="0,0,8,0"/><TextBox Grid.Column="1" Text="{Binding StartingAngleDegrees, UpdateSourceTrigger=PropertyChanged, StringFormat={}{0:F1}}" ToolTip="Starting angle for both arms from downward vertical."/><StackPanel Grid.Column="2" Orientation="Horizontal"><Button Content="−" Width="28" Command="{Binding StepCommand}" CommandParameter="StartingAngle:-1"/><Button Content="＋" Width="28" Command="{Binding StepCommand}" CommandParameter="StartingAngle:1"/></StackPanel></Grid>
+                        <Grid Grid.Row="2" Grid.Column="1" Margin="5"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="72"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="Delta" Margin="0,0,8,0"/><TextBox Grid.Column="1" Text="{Binding Delta, UpdateSourceTrigger=PropertyChanged, StringFormat={}{0:F3}}" ToolTip="Signed difference added only to panel 2. Resulting lengths and weights cannot fall below 10 mm and 0.001 kg."/><StackPanel Grid.Column="2" Orientation="Horizontal"><Button Content="−" Width="28" Command="{Binding StepCommand}" CommandParameter="Delta:-0.1"/><Button Content="＋" Width="28" Command="{Binding StepCommand}" CommandParameter="Delta:0.1"/></StackPanel></Grid>
+                        <Grid Grid.Row="2" Grid.Column="2" Margin="5"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><TextBlock Text="Apply delta" Margin="0,0,8,0"/><ComboBox x:Name="DeltaSelectorControl" Grid.Column="1" SelectedValuePath="Content" SelectedValue="{Binding DeltaSelector, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" ToolTip="Choose the parameter changed on panel 2."><ComboBoxItem Content="Length 1"/><ComboBoxItem Content="Length 2"/><ComboBoxItem Content="Weight 1"/><ComboBoxItem Content="Weight 2"/><ComboBoxItem Content="Angle 1"/></ComboBox></Grid>
                         <Grid Grid.Row="3" Grid.Column="0" Margin="5"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="72"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="Friction" Margin="0,0,8,0"/><TextBox Grid.Column="1" Text="{Binding Friction, UpdateSourceTrigger=PropertyChanged, StringFormat={}{0:F3}}" ToolTip="Velocity damping coefficient."/><StackPanel Grid.Column="2" Orientation="Horizontal"><Button Content="−" Width="28" Command="{Binding StepCommand}" CommandParameter="Friction:-0.01"/><Button Content="＋" Width="28" Command="{Binding StepCommand}" CommandParameter="Friction:0.01"/></StackPanel></Grid>
                         <StackPanel Grid.Row="3" Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center"><CheckBox Content="Gauges" IsChecked="{Binding GaugesVisible}" ToolTip="Show or hide speed gauges." Margin="0,0,12,0"/><CheckBox Content="Color by speed" IsChecked="{Binding ColorBySpeed}" ToolTip="Color masses according to center-of-gravity speed."/></StackPanel>
                     </Grid>
