@@ -38,8 +38,18 @@ function Get-MassRadii($Canvas) {
     return @($ellipses[1].Geometry.RadiusX, $ellipses[2].Geometry.RadiusX)
 }
 
+function Get-VisualChildren($Parent) {
+    for ($index = 0; $index -lt [System.Windows.Media.VisualTreeHelper]::GetChildrenCount($Parent); $index++) {
+        $child = [System.Windows.Media.VisualTreeHelper]::GetChild($Parent, $index)
+        $child
+        Get-VisualChildren $child
+    }
+}
+
 try {
     $window.Show()
+    $window.Width = $window.MinWidth
+    $window.Height = $window.MinHeight
     $window.UpdateLayout()
     $selector = $window.FindName('DeltaSelectorControl')
     $viewModel = $window.DataContext
@@ -49,7 +59,29 @@ try {
     Assert-Equal 'default lower weight' $viewModel.Weight2Kg 0.4
     Assert-Equal 'default delta' $viewModel.Delta 0
     Assert-Equal 'selector option count' $selector.Items.Count 5
-    Assert-Equal 'removed lower angle option' @($selector.Items | Where-Object Content -eq 'Angle 2').Count 0
+    Assert-Equal 'selector labels' (($selector.Items | ForEach-Object Content) -join ',') 'Length Pen1,Length Pen2,Weight Pen1,Weight Pen2,Angle Pen1'
+
+    $fields = @{}
+    foreach ($child in (Get-VisualChildren $window)) {
+        if ($child -is [System.Windows.Controls.TextBox]) {
+            $binding = $child.GetBindingExpression([System.Windows.Controls.TextBox]::TextProperty)
+            if ($null -ne $binding) { $fields[$binding.ParentBinding.Path.Path] = $child }
+        }
+    }
+    foreach ($pair in @(@('Length1Millimeters', 'Length2Millimeters'), @('Weight1Kg', 'Weight2Kg'))) {
+        $firstPosition = $fields[$pair[0]].TranslatePoint([System.Windows.Point]::new(0, 0), $window)
+        $secondPosition = $fields[$pair[1]].TranslatePoint([System.Windows.Point]::new(0, 0), $window)
+        Assert-Near "aligned $($pair[0]) and $($pair[1])" $firstPosition.X $secondPosition.X
+        if ($firstPosition.Y -ge $secondPosition.Y) { throw "$($pair[0]) must appear above $($pair[1])" }
+    }
+    foreach ($column in @(@('Length1Millimeters', 'Length2Millimeters', 'StartingAngleDegrees', 'Delta', 'Friction'), @('Weight1Kg', 'Weight2Kg', 'SimulationSpeed'))) {
+        $expectedX = $fields[$column[0]].TranslatePoint([System.Windows.Point]::new(0, 0), $window).X
+        foreach ($name in $column) {
+            $field = $fields[$name]
+            Assert-Near "aligned $name" ($field.TranslatePoint([System.Windows.Point]::new(0, 0), $window).X) $expectedX
+            if ($field.ActualWidth -lt 70 -or $field.ActualHeight -lt 20) { throw "$name is too small at minimum window size" }
+        }
+    }
 
     $canvas = $window.FindName('Panel1Canvas')
     $firstRadii = Get-MassRadii $canvas
