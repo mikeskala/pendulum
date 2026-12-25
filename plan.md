@@ -7,12 +7,15 @@ Build a WPF / .NET 8 desktop application that simulates linked dual pendulums in
 - UI framework: WPF + .NET 8.
 - Physics: two linked arms and point masses.
 - Angles: degrees measured from the downward vertical; 0° hangs down.
+- Starting angle: one common input, default 80°, initializes both arms in both panels before any panel-2 delta.
+- Default lower arm: 300 mm long and 0.4 kg; default delta is 0.
 - Second-arm off: simulates and shows only the upper arm.
 - Delta: adds the selected parameter difference to panel 2 only.
 - Height: center-of-gravity height in millimeters above the fixed pivot, positive upward.
 - Panel selection: clicking a panel selects it for telemetry and gauges.
 - Read-only values: angles, heights, and speeds remain display-only during simulation.
 - Reset: stops simulation and restores default parameters and initial states.
+- Current reset implementation stops and resets states using the current settings; restoring all defaults remains outstanding.
 
 ## 3. Technology and Architecture
 - Use a WPF MVVM structure.
@@ -24,12 +27,7 @@ Build a WPF / .NET 8 desktop application that simulates linked dual pendulums in
 - Use observable properties and `ICommand` implementations for binding.
 - Support DPI scaling and resize events.
 
-Recommended projects:
-- `Pendulum.App` — WPF application and main window.
-- `Pendulum.ViewModels` — shared and panel-specific MVVM state.
-- `Pendulum.Simulation` — parameters, state, solvers, and kinematics.
-- `Pendulum.Controls` — simulation canvas and numeric stepper controls.
-- `Pendulum.Tests` — physics and state tests.
+Current layout: one root-level `Pendulum.App.csproj` WPF project, with view models, simulation, and rendering in root-level source files. Regression checks live in `tests/physics-checks.ps1` and `tests/controls-checks.ps1`.
 
 ## 4. Physics Design
 
@@ -50,8 +48,8 @@ Use angles in radians internally. Convert angles to degrees only for UI display 
 
 ### 4.3 Numerics
 - Use a fixed-step solver, recommended RK4 or a well-tested semi-implicit solver.
-- Default simulation rate: 60 Hz.
-- Support a configurable simulation rate in integer or decimal Hz.
+- Physics uses a fixed 240 Hz integration step, independent of the playback time scale.
+- Playback time scale ranges from 0.1× to 4.0× real time, defaults to 1.0×, and has 0.1× step buttons.
 - Clamp invalid values and prevent numerical instability from extreme user input.
 - Normalize or safely handle angle overflow.
 - Apply friction consistently in all modes.
@@ -70,26 +68,28 @@ The delta selector chooses one parameter:
 - Weight 1.
 - Weight 2.
 - Angle 1.
-- Angle 2.
 
-A selected delta is added to panel 2 only. Panel 1 remains at the common entered value.
+A signed delta is added to panel 2 only. Panel 1 remains at the common entered value. Resulting lengths and weights are floored at 10 mm and 0.001 kg, respectively; the entered delta itself is retained.
 
 Examples:
 - Length 1 = 500 mm, delta = 1 mm: panel 1 uses 500 mm and panel 2 uses 501 mm.
-- Angle 1 = 60°, delta = 0.1°: panel 1 starts at 60° and panel 2 starts at 60.1°.
+- Angle 1 = 80°, delta = -0.1°: panel 1 starts at 80° and panel 2 starts at 79.9°.
 
-Reset reconstructs both panel parameter sets using the current common values and delta.
+The common starting angle applies to both arms. Selecting Angle 1 adds delta only to the upper arm in panel 2, so the two panel-2 starting angles may differ. The current reset reconstructs states using current values and delta; the intended reset-to-default behavior is still outstanding.
 
 ## 6. Timing and Display
 - `Start` starts fixed-step accumulation.
 - `Stop` pauses accumulation and preserves the current state.
 - `Reset` stops the engine and restores parameters and initial angles.
 - Physics ticks remain independent of actual rendering FPS.
+- The current per-frame step limit can prevent the requested time scale from being reached at low frame rates; addressing this remains outstanding.
 - The FPS readout reports actual rendered frames, not requested physics ticks.
 - Stop updating or reduce refresh frequency when the window is minimized if practical.
 - Preserve at least 60 rendered frames per second where hardware permits.
 
 ## 7. Class Design
+
+The following diagram is conceptual; solver and kinematics responsibilities currently live in the model rather than separate projects or classes.
 
 ```mermaid
 classDiagram
@@ -115,7 +115,7 @@ classDiagram
 
     class SimulationEngine {
       +bool IsRunning
-      +double SimulationHz
+      +double SimulationSpeed
       +double FrameFps
       +Start()
       +Stop()
@@ -191,28 +191,26 @@ classDiagram
 │  │                           │  │                         │  │
 │  │      Pendulum canvas      │  │     Pendulum canvas     │  │
 │  │                           │  │                         │  │
-│  │  Angle 1: [read-only]     │  │ Angle 1: [read-only]    │  │
+│  │  Angle: [read-only]       │  │ Angle: [read-only]      │  │
 │  │  Height: [read-only]      │  │ Height: [read-only]     │  │
 │  │  [Second arm]             │  │ [Second arm]            │  │
 │  └───────────────────────────┘  └─────────────────────────┘  │
 │                                                               │
 │  ┌─ Selected Pendulum ──────┐  ┌─ Common Controls ────────┐  │
 │  │ H speed [value][gauge]    │  │ [Start] [Stop] [Reset]   │  │
-│  │ V speed [value][gauge]    │  │ Length 1: [-][mm][+]     │  │
-│  │ FPS: [value]              │  │ Length 2: [-][mm][+]     │  │
-│  │                           │  │ Weight 1: [-][kg][+]     │  │
-│  │                           │  │ Weight 2: [-][kg][+]     │  │
-│  │                           │  │ Angle 1: [-][°][+]       │  │
-│  │                           │  │ Angle 2: [-][°][+]       │  │
-│  └───────────────────────────┘  │ Height 1/2: read-only    │  │
-│                                 │ Delta: [-][value][+]     │  │
+│  │ V speed [value][gauge]    │  │ Time scale: [-][×][+]   │  │
+│  │ FPS: [value]              │  │ Length 1/2: [-][mm][+]   │  │
+│  │                           │  │ Weight 1/2: [-][kg][+]   │  │
+│  │                           │  │ Angle: [-][°][+]         │  │
+│  └───────────────────────────┘  │ Delta: [-][value][+]     │  │
 │                                 │ Apply delta to: [list]   │  │
 │                                 │ Friction: [-][value][+]  │  │
-│                                 │ [Second arm] [Gages]     │  │
-│                                 │ [Color by speed]         │  │
+│                                 │ [Gauges] [Color by speed]│  │
 │                                 └──────────────────────────┘  │
 └───────────────────────────────────────────────────────────────┘
 ```
+
+Each panel has its own second-arm toggle. Lock controls, in-canvas angle/height overlays, and the selected-height display in the common controls are intentionally absent.
 
 ## 9. Controls and Validation
 
@@ -220,7 +218,7 @@ classDiagram
 - Simulation playback multiplier.
 - Length 1 and length 2 in mm.
 - Weight 1 and weight 2 in kg.
-- Angle 1 and angle 2 in degrees.
+- One common starting angle in degrees for both arms.
 - Delta value.
 - Friction.
 
@@ -232,11 +230,11 @@ classDiagram
 - Show an inline validation state for invalid or out-of-range values.
 
 Recommended initial ranges:
-- Time scale: 1–240 Hz.
+- Time scale: 0.1×–4.0×, default 1.0×, step 0.1×.
 - Length: 10–2000 mm.
 - Weight: 0.001–100 kg.
 - Angles: −180° to 180°.
-- Delta: 0–length/weight/angle-dependent limits.
+- Delta: positive or negative; resulting panel-2 lengths and weights have minimum values as described above.
 - Friction: 0 or positive, with a final coefficient unit selected during implementation.
 
 ### Read-only outputs
@@ -261,6 +259,7 @@ When color-by-speed is enabled:
 
 ## 11. Rendering
 - Draw a fixed pivot, arm segments, joints, and mass discs.
+- Draw both mass discs with radius proportional to weight using the same scale in each panel (15 pixels per kg).
 - Scale millimeter lengths to fit the available canvas.
 - Preserve aspect ratio and avoid visual distortion after resize.
 - Recalculate scale when window or DPI changes.
