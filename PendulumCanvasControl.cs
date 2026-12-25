@@ -73,8 +73,9 @@ public sealed class PendulumCanvasControl : FrameworkElement
         double x1 = pivotX + l1Pixels * Math.Sin(state.Theta1Rad);
         double y1 = pivotY + l1Pixels * Math.Cos(state.Theta1Rad);
 
-        double mass1Radius = 12 + Math.Min(Math.Sqrt(parameters.Mass1Kg) * 3, 10);
-        double mass2Radius = 12 + Math.Min(Math.Sqrt(parameters.Mass2Kg) * 3, 10);
+        const double radiusScale = 15;
+        double mass1Radius = parameters.Mass1Kg * radiusScale;
+        double mass2Radius = parameters.Mass2Kg * radiusScale;
 
         var armBrush = new SolidColorBrush(Color.FromRgb(210, 225, 242));
         var armPen = new Pen(armBrush, 5) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
