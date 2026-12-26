@@ -60,6 +60,29 @@ try {
     Assert-Equal 'default delta' $viewModel.Delta 0
     Assert-Equal 'selector option count' $selector.Items.Count 5
     Assert-Equal 'selector labels' (($selector.Items | ForEach-Object Content) -join ',') 'Length Pen1,Length Pen2,Weight Pen1,Weight Pen2,Angle Pen1'
+    Assert-Equal 'start button bold' $window.FindName('StartButtonControl').FontWeight ([System.Windows.FontWeights]::Bold)
+    $runButton = $window.FindName('StartButtonControl')
+    Assert-Equal 'initial button label' $runButton.Content '▶ Start'
+    $runButton.Command.Execute($runButton.CommandParameter)
+    Assert-Equal 'engine starts' $viewModel.Engine.IsRunning $true
+    Assert-Equal 'running label' $runButton.Content '■ Stop'
+    $viewModel.Advance(0.05)
+    $runButton.Command.Execute($runButton.CommandParameter)
+    Assert-Equal 'engine stops' $viewModel.Engine.IsRunning $false
+    Assert-Equal 'stopped label' $runButton.Content '▶ Start'
+    $elapsed = $viewModel.Panels[0].Model.State.ElapsedSeconds
+    if ($elapsed -le 0) { throw 'Simulation did not advance while running' }
+    $viewModel.Advance(0.05)
+    Assert-Near 'stop preserves simulation state' $viewModel.Panels[0].Model.State.ElapsedSeconds $elapsed
+    $runButton.Command.Execute($runButton.CommandParameter)
+    $viewModel.Advance(0.05)
+    if ($viewModel.Panels[0].Model.State.ElapsedSeconds -le $elapsed) { throw 'Simulation did not resume' }
+    $viewModel.ResetCommand.Execute($null)
+    Assert-Equal 'reset stops engine' $viewModel.Engine.IsRunning $false
+    Assert-Equal 'reset clears running state' $viewModel.IsRunning $false
+    Assert-Equal 'reset restores start label' $runButton.Content '▶ Start'
+    if ($null -eq $window.Icon -or $window.Icon.Width -le 0) { throw 'Application window icon is missing' }
+    if ($selector.ActualWidth -gt 140 -or $selector.ActualWidth -lt 100) { throw 'Delta selector width is incorrect' }
 
     $fields = @{}
     foreach ($child in (Get-VisualChildren $window)) {
@@ -80,6 +103,22 @@ try {
             $field = $fields[$name]
             Assert-Near "aligned $name" ($field.TranslatePoint([System.Windows.Point]::new(0, 0), $window).X) $expectedX
             if ($field.ActualWidth -lt 70 -or $field.ActualHeight -lt 20) { throw "$name is too small at minimum window size" }
+            $stepper = @($field.Parent.Children | Where-Object { $_ -is [System.Windows.Controls.StackPanel] -and [System.Windows.Controls.Grid]::GetColumn($_) -eq 2 })[0]
+            $icon = $stepper.Children[0]
+            $iconSlot = [System.Windows.Controls.Primitives.LayoutInformation]::GetLayoutSlot($icon)
+            if ($iconSlot.Width -lt 32) { throw "$name icon slot is too small" }
+            if ($null -ne $icon.ToolTip) { throw "$name icon must not have a tooltip" }
+            if ($name -like 'Weight*') {
+                if ($icon -isnot [System.Windows.Controls.Image] -or $null -eq $icon.Source) { throw "$name weight icon is missing" }
+                if ($icon.ActualHeight -lt 15 -or $icon.ActualHeight -gt 16) { throw "$name weight icon size is incorrect" }
+            } elseif ($icon -isnot [System.Windows.Controls.TextBlock] -or $icon.FontSize -lt 26 -or $icon.ActualHeight -lt 26) { throw "$name icon font is too small" }
+            $fieldRight = $field.TranslatePoint([System.Windows.Point]::new($field.ActualWidth, 0), $window).X
+            $iconLeft = $stepper.TranslatePoint([System.Windows.Point]::new($iconSlot.X, 0), $window).X
+            Assert-Near "$name icon follows textbox" $iconLeft $fieldRight
+            if ($stepper.ActualWidth + 0.1 -lt $stepper.DesiredSize.Width) { throw "$name stepper is clipped" }
+            foreach ($label in @($field.Parent.Children | Where-Object { $_ -is [System.Windows.Controls.TextBlock] })) {
+                if ($label.ActualWidth + $label.Margin.Left + $label.Margin.Right + 0.1 -lt $label.DesiredSize.Width) { throw "$name label is clipped" }
+            }
         }
     }
 

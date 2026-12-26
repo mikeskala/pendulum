@@ -164,6 +164,11 @@ public sealed class MainViewModel : ObservableObject
 
         StartCommand = new RelayCommand(_ => { Engine.Start(); IsRunning = true; });
         StopCommand = new RelayCommand(_ => { Engine.Stop(); IsRunning = false; });
+        ToggleRunCommand = new RelayCommand(_ =>
+        {
+            if (IsRunning) StopCommand.Execute(null);
+            else StartCommand.Execute(null);
+        });
         ResetCommand = new RelayCommand(_ => Reset());
         SelectPanelCommand = new RelayCommand(parameter => SelectPanel(Convert.ToInt32(parameter)));
         StepCommand = new RelayCommand(StepNumeric); 
@@ -191,6 +196,7 @@ public sealed class MainViewModel : ObservableObject
 
     public RelayCommand StartCommand { get; }
     public RelayCommand StopCommand { get; }
+    public RelayCommand ToggleRunCommand { get; }
     public RelayCommand ResetCommand { get; }
     public RelayCommand SelectPanelCommand { get; }
     public RelayCommand StepCommand { get; }
@@ -286,6 +292,7 @@ public sealed class MainViewModel : ObservableObject
     public void Reset()
     {
         Engine.Reset();
+        IsRunning = false;
         RebuildParameters(resetStates: true);
         foreach (var panel in _panels) panel.Refresh();
         RefreshSelected();

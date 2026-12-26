@@ -78,8 +78,7 @@ Examples:
 The common starting angle applies to both arms. Selecting Angle 1 adds delta only to the upper arm in panel 2, so the two panel-2 starting angles may differ. The current reset reconstructs states using current values and delta; the intended reset-to-default behavior is still outstanding.
 
 ## 6. Timing and Display
-- `Start` starts fixed-step accumulation.
-- `Stop` pauses accumulation and preserves the current state.
+- The combined `Start`/`Stop` button starts fixed-step accumulation or pauses it while preserving the current state.
 - `Reset` stops the engine and restores parameters and initial angles.
 - Physics ticks remain independent of actual rendering FPS.
 - The current per-frame step limit can prevent the requested time scale from being reached at low frame rates; addressing this remains outstanding.
@@ -197,7 +196,7 @@ classDiagram
 │  └───────────────────────────┘  └─────────────────────────┘  │
 │                                                               │
 │  ┌─ Selected Pendulum ──────┐  ┌─ Common Controls ────────┐  │
-│  │ H speed [value][gauge]    │  │ [Start] [Stop] [Reset]   │  │
+│  │ H speed [value][gauge]    │  │ [Start/Stop] [Reset]     │  │
 │  │ V speed [value][gauge]    │  │ Time scale: [-][×][+]   │  │
 │  │ FPS: [value]              │  │ Length 1/2: [-][mm][+]   │  │
 │  │                           │  │ Weight 1/2: [-][kg][+]   │  │
