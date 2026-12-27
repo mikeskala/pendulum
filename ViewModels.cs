@@ -347,7 +347,8 @@ public sealed class MainViewModel : ObservableObject
     {
         ReplaceModel(_panels[0].Model, CreateParameters(1));
         ReplaceModel(_panels[1].Model, CreateParameters(2));
-        if (resetStates) Engine.Reset();
+        if (resetStates || (!Engine.IsRunning && _panels[0].Model.State.ElapsedSeconds == 0 && _panels[1].Model.State.ElapsedSeconds == 0))
+            Engine.Reset();
         foreach (var panel in _panels) panel.Refresh();
         RefreshSelected();
     }

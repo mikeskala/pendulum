@@ -180,7 +180,7 @@ try {
     Assert-Equal 'negative vertical overflow warning' $window.FindName('VerticalRangeWarning').Visibility ([System.Windows.Visibility]::Visible)
     $viewModel.StartingAngleDegrees = 50
     Assert-GaugeMatchesPanel $window $viewModel
-    Assert-Equal 'parameter change clears gauge' $viewModel.HorizontalGauge.Value 0
+    if ($viewModel.HorizontalGauge.Value -eq 0) { throw 'Parameter change must preserve the current velocity' }
     $viewModel.ResetCommand.Execute($null)
     Assert-GaugeMatchesPanel $window $viewModel
     Assert-Equal 'horizontal warning clears on reset' $window.FindName('HorizontalRangeWarning').Visibility ([System.Windows.Visibility]::Collapsed)

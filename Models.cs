@@ -59,7 +59,6 @@ public sealed class DualPendulumModel
     public void ReplaceParameters(PendulumParameters parameters)
     {
         _parameters = parameters;
-        Reset();
     }
 
     public void Reset()
