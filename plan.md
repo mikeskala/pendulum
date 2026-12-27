@@ -79,6 +79,8 @@ Examples:
 
 The common starting angle applies to both arms. Selecting Angle 1 adds delta only to the upper arm in panel 2, so the two panel-2 starting angles may differ. The current reset reconstructs states using current values and delta; the intended reset-to-default behavior is still outstanding.
 
+Parameter edits preserve both simulations' current positions, velocities, and elapsed time after they have started. New lengths, weights, friction, and non-angle deltas apply immediately; starting-angle changes and angle deltas take effect when the simulation is reset. Before the first run, changes update the initial preview. Delta uses millimeters for length, kilograms for weight, and degrees for angle.
+
 ## 6. Timing and Display
 - The combined `Start`/`Stop` button starts fixed-step accumulation or pauses it while preserving the current state.
 - `Reset` stops the engine and restores parameters and initial angles.

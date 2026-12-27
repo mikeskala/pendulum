@@ -238,6 +238,8 @@ try {
     foreach ($choice in @('Length 1', 'Length 2', 'Weight 1', 'Weight 2', 'Angle 1')) {
         $selector.SelectedValue = $choice
         Assert-Equal 'selection updates view model' $viewModel.DeltaSelector $choice
+        $unit = if ($choice -like 'Length*') { 'mm' } elseif ($choice -like 'Weight*') { 'kg' } else { '°' }
+        Assert-Equal 'delta unit follows selection' $window.FindName('DeltaLabel').Text "Delta $unit"
         $first = $viewModel.Panels[0].Model.Parameters
         $second = $viewModel.Panels[1].Model.Parameters
         Assert-Equal 'panel 1 upper angle' $first.Angle1Degrees 45
@@ -268,8 +270,44 @@ try {
     $viewModel.Delta = -400
     Assert-Near 'minimum length' $viewModel.Panels[1].Model.Parameters.Length2Meters 0.01
     $viewModel.Delta = 0
-    $viewModel.StepCommand.Execute('Delta:-0.1')
-    Assert-Near 'negative delta stepper' $viewModel.Delta -0.1
+    $deltaStepper = @($fields['Delta'].Parent.Children | Where-Object { $_ -is [System.Windows.Controls.StackPanel] -and [System.Windows.Controls.Grid]::GetColumn($_) -eq 2 })[0]
+    $deltaStepper.Children[1].Command.Execute($deltaStepper.Children[1].CommandParameter)
+    Assert-Near 'negative delta stepper' $viewModel.Delta -0.001
+    $deltaStepper.Children[2].Command.Execute($deltaStepper.Children[2].CommandParameter)
+    Assert-Near 'positive delta stepper' $viewModel.Delta 0
+    $fields['Delta'].Text = '0.00001'
+    Assert-Near 'small delta is editable' $viewModel.Delta 0.00001
+    Assert-Equal 'small delta is displayed' $fields['Delta'].Text '0.00001'
+
+    $viewModel.StartCommand.Execute($null)
+    $viewModel.Advance(0.05)
+    $firstStateBefore = $viewModel.Panels[0].Model.State
+    $secondStateBefore = $viewModel.Panels[1].Model.State
+    $viewModel.Length1Millimeters = 510
+    $viewModel.Weight1Kg = 1.1
+    $viewModel.Friction = 0.02
+    $viewModel.StartingAngleDegrees = 45
+    $viewModel.DeltaSelector = 'Weight 1'
+    $viewModel.Delta = 0.00001
+    Assert-Near 'new length applies without resetting' $viewModel.Panels[0].Model.Parameters.Length1Meters 0.51
+    Assert-Near 'small delta applies to selected parameter' $viewModel.Panels[1].Model.Parameters.Mass1Kg 1.10001
+    foreach ($index in @(0, 1)) {
+        $before = if ($index -eq 0) { $firstStateBefore } else { $secondStateBefore }
+        $after = $viewModel.Panels[$index].Model.State
+        foreach ($property in @('Theta1Rad', 'Theta2Rad', 'Omega1RadS', 'Omega2RadS', 'ElapsedSeconds')) {
+            Assert-Near "running parameter change preserves panel $index $property" $after.$property $before.$property
+        }
+    }
+    Assert-Equal 'parameter changes keep simulation running' $viewModel.Engine.IsRunning $true
+    $viewModel.Advance(0.05)
+    if ($viewModel.Panels[0].Model.State.ElapsedSeconds -le $firstStateBefore.ElapsedSeconds) { throw 'Simulation must continue after parameter changes' }
+    $viewModel.StopCommand.Execute($null)
+    $pausedElapsed = $viewModel.Panels[0].Model.State.ElapsedSeconds
+    $viewModel.Length2Millimeters = 310
+    Assert-Near 'paused parameter change preserves elapsed time' $viewModel.Panels[0].Model.State.ElapsedSeconds $pausedElapsed
+    $viewModel.ResetCommand.Execute($null)
+    Assert-Near 'reset clears elapsed time after parameter changes' $viewModel.Panels[0].Model.State.ElapsedSeconds 0
+    Assert-Near 'reset uses updated starting angle' $viewModel.Panels[0].Model.State.Theta1Rad (45 * [Math]::PI / 180)
 
     $viewModel.StepCommand.Execute('StartingAngle:1')
     Assert-Equal 'starting angle stepper' $viewModel.StartingAngleDegrees 46

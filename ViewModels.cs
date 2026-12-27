@@ -255,8 +255,23 @@ public sealed class MainViewModel : ObservableObject
     public string DeltaSelector
     {
         get => _deltaSelector;
-        set { Set(ref _deltaSelector, value); RebuildParameters(); }
+        set
+        {
+            if (SetAndReturn(ref _deltaSelector, value))
+            {
+                Notify(nameof(DeltaUnit));
+                RebuildParameters();
+            }
+        }
     }
+
+    public string DeltaUnit => _deltaSelector switch
+    {
+        "Length 1" or "Length 2" => "mm",
+        "Weight 1" or "Weight 2" => "kg",
+        "Angle 1" => "°",
+        _ => ""
+    };
 
     public double Friction
     {
