@@ -46,6 +46,43 @@ function Get-VisualChildren($Parent) {
     }
 }
 
+function Assert-GaugeMatchesPanel($Window, $ViewModel) {
+    $panel = $ViewModel.SelectedPanel
+    $state = $panel.Model.State
+    $length = $panel.Model.Parameters.Length1Meters
+    $horizontal = $length * [Math]::Cos($state.Theta1Rad) * $state.Omega1RadS
+    $vertical = $length * [Math]::Sin($state.Theta1Rad) * $state.Omega1RadS
+    Assert-Near 'upper bob horizontal velocity' $panel.HorizontalSpeed $horizontal
+    Assert-Near 'upper bob vertical velocity' $panel.VerticalSpeed $vertical
+    Assert-Near 'horizontal gauge value' $Window.FindName('HorizontalVelocityGauge').Value $horizontal
+    Assert-Near 'vertical gauge value' $Window.FindName('VerticalVelocityGauge').Value $vertical
+    $horizontalText = $Window.FindName('HorizontalVelocityReadout').Text.Replace(' m/s', '')
+    $verticalText = $Window.FindName('VerticalVelocityReadout').Text.Replace(' m/s', '')
+    if ([Math]::Abs([double]::Parse($horizontalText, [Globalization.CultureInfo]::GetCultureInfo('en-US')) - $horizontal) -gt 0.00051) { throw 'Horizontal readout differs from upper bob velocity' }
+    if ([Math]::Abs([double]::Parse($verticalText, [Globalization.CultureInfo]::GetCultureInfo('en-US')) - $vertical) -gt 0.00051) { throw 'Vertical readout differs from upper bob velocity' }
+}
+
+function Assert-GaugeDrawing($Value, $ExpectedLeft, $ExpectedWidth) {
+    $gauge = [Pendulum.App.VelocityGaugeControl]::new()
+    $gauge.Value = $Value
+    $gauge.Measure([System.Windows.Size]::new(200, 12))
+    $gauge.Arrange([System.Windows.Rect]::new(0, 0, 200, 12))
+    $visual = [System.Windows.Media.DrawingVisual]::new()
+    $context = $visual.RenderOpen()
+    $render = [Pendulum.App.VelocityGaugeControl].GetMethod('OnRender', [System.Reflection.BindingFlags]'Instance,NonPublic')
+    [void]$render.Invoke($gauge, @($context))
+    $context.Close()
+    $drawings = @($visual.Drawing.Children)
+    if ($ExpectedWidth -eq 0) {
+        Assert-Equal 'zero gauge has no filled segment' $drawings.Count 2
+    } else {
+        Assert-Equal 'signed gauge has filled segment' $drawings.Count 3
+        Assert-Near 'gauge fill starts at expected position' $drawings[1].Geometry.Bounds.X $ExpectedLeft
+        Assert-Near 'gauge fill width' $drawings[1].Geometry.Bounds.Width $ExpectedWidth
+    }
+    Assert-Near 'gauge center marker' $drawings[-1].Geometry.Bounds.X 99.5
+}
+
 try {
     $window.Show()
     $window.Width = $window.MinWidth
@@ -81,6 +118,59 @@ try {
     Assert-Equal 'reset stops engine' $viewModel.Engine.IsRunning $false
     Assert-Equal 'reset clears running state' $viewModel.IsRunning $false
     Assert-Equal 'reset restores start label' $runButton.Content '▶ Start'
+    Assert-GaugeDrawing 0 0 0
+    Assert-GaugeDrawing 2.5 100 50
+    Assert-GaugeDrawing -2.5 50 50
+    Assert-GaugeDrawing 10 100 100
+    Assert-GaugeDrawing -10 0 100
+    $stateField = [Pendulum.App.DualPendulumModel].GetField('_state', [System.Reflection.BindingFlags]'Instance,NonPublic')
+    $firstState = $viewModel.Panels[0].Model.State
+    $firstState.Theta1Rad = 0.6
+    $firstState.Omega1RadS = 2
+    $firstState.Theta2Rad = -1.2
+    $firstState.Omega2RadS = -4
+    $stateField.SetValue($viewModel.Panels[0].Model, $firstState)
+    $secondState = $viewModel.Panels[1].Model.State
+    $secondState.Theta1Rad = -0.4
+    $secondState.Omega1RadS = -3
+    $secondState.Theta2Rad = 1.1
+    $secondState.Omega2RadS = 4
+    $stateField.SetValue($viewModel.Panels[1].Model, $secondState)
+    $viewModel.Advance(0)
+    Assert-GaugeMatchesPanel $window $viewModel
+    $centerOfMass = $viewModel.Panels[0].Model.GetKinematics([Pendulum.App.PendulumMode]::FullDual)
+    if ([Math]::Abs($centerOfMass.HorizontalSpeedMps - $viewModel.SelectedPanel.HorizontalSpeed) -lt 0.01) { throw 'Test setup must distinguish upper bob from center of mass' }
+    $viewModel.SelectPanel(2)
+    Assert-GaugeMatchesPanel $window $viewModel
+    $viewModel.ToggleRunCommand.Execute($null)
+    $viewModel.Advance(0.05)
+    Assert-GaugeMatchesPanel $window $viewModel
+    $viewModel.ToggleRunCommand.Execute($null)
+    $viewModel.Advance(0.05)
+    Assert-GaugeMatchesPanel $window $viewModel
+    $secondState = $viewModel.Panels[1].Model.State
+    $secondState.Theta1Rad = 0.7
+    $secondState.Omega1RadS = 20
+    $stateField.SetValue($viewModel.Panels[1].Model, $secondState)
+    $viewModel.Advance(0)
+    Assert-GaugeMatchesPanel $window $viewModel
+    Assert-Equal 'horizontal overflow warning' $window.FindName('HorizontalRangeWarning').Visibility ([System.Windows.Visibility]::Visible)
+    Assert-Equal 'vertical overflow warning' $window.FindName('VerticalRangeWarning').Visibility ([System.Windows.Visibility]::Visible)
+    $secondState.Omega1RadS = -20
+    $stateField.SetValue($viewModel.Panels[1].Model, $secondState)
+    $viewModel.Advance(0)
+    Assert-GaugeMatchesPanel $window $viewModel
+    Assert-Equal 'negative horizontal overflow warning' $window.FindName('HorizontalRangeWarning').Visibility ([System.Windows.Visibility]::Visible)
+    Assert-Equal 'negative vertical overflow warning' $window.FindName('VerticalRangeWarning').Visibility ([System.Windows.Visibility]::Visible)
+    $viewModel.StartingAngleDegrees = 50
+    Assert-GaugeMatchesPanel $window $viewModel
+    Assert-Equal 'parameter change clears gauge' $viewModel.HorizontalGauge.Value 0
+    $viewModel.ResetCommand.Execute($null)
+    Assert-GaugeMatchesPanel $window $viewModel
+    Assert-Equal 'horizontal warning clears on reset' $window.FindName('HorizontalRangeWarning').Visibility ([System.Windows.Visibility]::Collapsed)
+    Assert-Equal 'vertical warning clears on reset' $window.FindName('VerticalRangeWarning').Visibility ([System.Windows.Visibility]::Collapsed)
+    $viewModel.SelectPanel(1)
+    $viewModel.StartingAngleDegrees = 80
     if ($null -eq $window.Icon -or $window.Icon.Width -le 0) { throw 'Application window icon is missing' }
     if ($selector.ActualWidth -gt 140 -or $selector.ActualWidth -lt 100) { throw 'Delta selector width is incorrect' }
 

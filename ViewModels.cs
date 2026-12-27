@@ -91,8 +91,10 @@ public sealed class PendulumPanelViewModel : ObservableObject
         Angle1Degrees = kinematics.Angle1Degrees;
         Angle2Degrees = kinematics.Angle2Degrees;
         HeightMillimeters = kinematics.HeightMeters * 1000.0;
-        HorizontalSpeed = kinematics.HorizontalSpeedMps;
-        VerticalSpeed = kinematics.VerticalSpeedMps;
+        var state = _model.State;
+        var length = _model.Parameters.Length1Meters;
+        HorizontalSpeed = length * Math.Cos(state.Theta1Rad) * state.Omega1RadS;
+        VerticalSpeed = length * Math.Sin(state.Theta1Rad) * state.Omega1RadS;
     }
 
     private bool SetAndReturn<T>(ref T field, T value, [CallerMemberName] string? name = null)
@@ -115,12 +117,14 @@ public sealed class GaugeViewModel : ObservableObject
         {
             Set(ref _value, value);
             Notify(nameof(Percentage));
+            Notify(nameof(IsOutOfRange));
         }
     }
 
     public double Minimum { get; init; } = -5;
     public double Maximum { get; init; } = 5;
     public double Percentage => Math.Clamp((_value - Minimum) / (Maximum - Minimum) * 100.0, 0, 100);
+    public bool IsOutOfRange => _value < Minimum || _value > Maximum;
 }
 
 public sealed class MainViewModel : ObservableObject
@@ -345,6 +349,7 @@ public sealed class MainViewModel : ObservableObject
         ReplaceModel(_panels[1].Model, CreateParameters(2));
         if (resetStates) Engine.Reset();
         foreach (var panel in _panels) panel.Refresh();
+        RefreshSelected();
     }
 
     private static void ReplaceModel(DualPendulumModel target, PendulumParameters parameters)

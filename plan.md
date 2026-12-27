@@ -13,6 +13,7 @@ Build a WPF / .NET 8 desktop application that simulates linked dual pendulums in
 - Delta: adds the selected parameter difference to panel 2 only.
 - Height: center-of-gravity height in millimeters above the fixed pivot, positive upward.
 - Panel selection: clicking a panel selects it for telemetry and gauges.
+- Velocity telemetry: horizontal and vertical velocity of the selected panel's upper bob, positive right and upward respectively. Center-zero gauges show -5 to +5 m/s and flag values outside that range; numerical readouts retain the actual values.
 - Read-only values: angles, heights, and speeds remain display-only during simulation.
 - Reset: stops simulation and restores default parameters and initial states.
 - Current reset implementation stops and resets states using the current settings; restoring all defaults remains outstanding.
@@ -59,6 +60,7 @@ Calculate:
 - Pivot-relative positions of both masses.
 - System center of gravity.
 - Horizontal and vertical COM velocity.
+- Selected panel upper-bob horizontal and vertical velocity.
 - Selected panel live angle and height readouts.
 
 ## 5. Delta Behavior
@@ -240,8 +242,8 @@ Recommended initial ranges:
 - Pendulum 1 angle.
 - Pendulum 1 height above the pivot.
 - Pendulum 2 angle, if second-arm controls require it.
-- Selected panel horizontal speed.
-- Selected panel vertical speed.
+- Selected panel upper-bob horizontal velocity.
+- Selected panel upper-bob vertical velocity.
 - Rendered FPS.
 
 All controls receive tooltips explaining units, behavior, and keyboard operation.
