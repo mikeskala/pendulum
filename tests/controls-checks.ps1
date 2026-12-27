@@ -54,6 +54,8 @@ function Assert-GaugeMatchesPanel($Window, $ViewModel) {
     $vertical = $length * [Math]::Sin($state.Theta1Rad) * $state.Omega1RadS
     Assert-Near 'upper bob horizontal velocity' $panel.HorizontalSpeed $horizontal
     Assert-Near 'upper bob vertical velocity' $panel.VerticalSpeed $vertical
+    $horizontal = [Math]::Abs($horizontal)
+    $vertical = [Math]::Abs($vertical)
     Assert-Near 'horizontal gauge value' $Window.FindName('HorizontalVelocityGauge').Value $horizontal
     Assert-Near 'vertical gauge value' $Window.FindName('VerticalVelocityGauge').Value $vertical
     $horizontalText = $Window.FindName('HorizontalVelocityReadout').Text.Replace(' m/s', '')
@@ -74,13 +76,12 @@ function Assert-GaugeDrawing($Value, $ExpectedLeft, $ExpectedWidth) {
     $context.Close()
     $drawings = @($visual.Drawing.Children)
     if ($ExpectedWidth -eq 0) {
-        Assert-Equal 'zero gauge has no filled segment' $drawings.Count 2
+        Assert-Equal 'zero gauge has no filled segment' $drawings.Count 1
     } else {
-        Assert-Equal 'signed gauge has filled segment' $drawings.Count 3
+        Assert-Equal 'gauge has filled segment' $drawings.Count 2
         Assert-Near 'gauge fill starts at expected position' $drawings[1].Geometry.Bounds.X $ExpectedLeft
         Assert-Near 'gauge fill width' $drawings[1].Geometry.Bounds.Width $ExpectedWidth
     }
-    Assert-Near 'gauge center marker' $drawings[-1].Geometry.Bounds.X 99.5
 }
 
 try {
@@ -134,10 +135,10 @@ try {
     Assert-Equal 'reset clears running state' $viewModel.IsRunning $false
     Assert-Equal 'reset restores start label' $runButton.Content '▶ Start'
     Assert-GaugeDrawing 0 0 0
-    Assert-GaugeDrawing 2.5 100 50
-    Assert-GaugeDrawing -2.5 50 50
-    Assert-GaugeDrawing 10 100 100
-    Assert-GaugeDrawing -10 0 100
+    Assert-GaugeDrawing 2.5 0 100
+    Assert-GaugeDrawing -2.5 0 0
+    Assert-GaugeDrawing 10 0 200
+    Assert-GaugeDrawing -10 0 0
     $stateField = [Pendulum.App.DualPendulumModel].GetField('_state', [System.Reflection.BindingFlags]'Instance,NonPublic')
     $firstState = $viewModel.Panels[0].Model.State
     $firstState.Theta1Rad = 0.6

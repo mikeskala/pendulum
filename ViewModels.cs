@@ -121,7 +121,7 @@ public sealed class GaugeViewModel : ObservableObject
         }
     }
 
-    public double Minimum { get; init; } = -5;
+    public double Minimum { get; init; } = 0;
     public double Maximum { get; init; } = 5;
     public double Percentage => Math.Clamp((_value - Minimum) / (Maximum - Minimum) * 100.0, 0, 100);
     public bool IsOutOfRange => _value < Minimum || _value > Maximum;
@@ -163,8 +163,8 @@ public sealed class MainViewModel : ObservableObject
         _selectedPanel = _panels[0];
         _selectedPanel.IsSelected = true;
 
-        HorizontalGauge = new GaugeViewModel { Minimum = -5, Maximum = 5 };
-        VerticalGauge = new GaugeViewModel { Minimum = -5, Maximum = 5 };
+        HorizontalGauge = new GaugeViewModel { Minimum = 0, Maximum = 5 };
+        VerticalGauge = new GaugeViewModel { Minimum = 0, Maximum = 5 };
 
         StartCommand = new RelayCommand(_ => { Engine.Start(); IsRunning = true; });
         StopCommand = new RelayCommand(_ => { Engine.Stop(); IsRunning = false; });
@@ -306,8 +306,8 @@ public sealed class MainViewModel : ObservableObject
     private void RefreshSelected()
     {
         SelectedHeightMillimeters = SelectedPanel.HeightMillimeters;
-        HorizontalGauge.Value = SelectedPanel.HorizontalSpeed;
-        VerticalGauge.Value = SelectedPanel.VerticalSpeed;
+        HorizontalGauge.Value = Math.Abs(SelectedPanel.HorizontalSpeed);
+        VerticalGauge.Value = Math.Abs(SelectedPanel.VerticalSpeed);
     }
 
     private PendulumParameters CreateParameters(int panelNumber)
