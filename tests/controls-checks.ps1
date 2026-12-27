@@ -95,6 +95,21 @@ try {
     Assert-Equal 'default lower length' $viewModel.Length2Millimeters 300
     Assert-Equal 'default lower weight' $viewModel.Weight2Kg 0.4
     Assert-Equal 'default delta' $viewModel.Delta 0
+    foreach ($panel in $viewModel.Panels) {
+        Assert-Equal "panel $($panel.Number) second arm defaults off" $panel.SecondArmEnabled $false
+        Assert-Equal "panel $($panel.Number) defaults to upper-arm-only mode" $panel.Mode ([Pendulum.App.PendulumMode]::UpperArmOnly)
+    }
+    foreach ($canvasName in @('Panel1Canvas', 'Panel2Canvas')) {
+        $visual = [System.Windows.Media.DrawingVisual]::new()
+        $context = $visual.RenderOpen()
+        $render = [Pendulum.App.PendulumCanvasControl].GetMethod('OnRender', [System.Reflection.BindingFlags]'Instance,NonPublic')
+        [void]$render.Invoke($window.FindName($canvasName), @($context))
+        $context.Close()
+        $ellipses = @($visual.Drawing.Children | Where-Object {
+            $_ -is [System.Windows.Media.GeometryDrawing] -and $_.Geometry -is [System.Windows.Media.EllipseGeometry]
+        })
+        Assert-Equal "$canvasName renders only the pivot and upper bob" $ellipses.Count 2
+    }
     Assert-Equal 'selector option count' $selector.Items.Count 5
     Assert-Equal 'selector labels' (($selector.Items | ForEach-Object Content) -join ',') 'Length Pen1,Length Pen2,Weight Pen1,Weight Pen2,Angle Pen1'
     Assert-Equal 'start button bold' $window.FindName('StartButtonControl').FontWeight ([System.Windows.FontWeights]::Bold)
@@ -212,6 +227,7 @@ try {
         }
     }
 
+    foreach ($panel in $viewModel.Panels) { $panel.SecondArmEnabled = $true }
     $canvas = $window.FindName('Panel1Canvas')
     $firstRadii = Get-MassRadii $canvas
     Assert-Near 'mass radii reflect default weights' ($firstRadii[1] / $firstRadii[0]) 0.4

@@ -26,7 +26,7 @@ public sealed class PendulumPanelViewModel : ObservableObject
     private readonly DualPendulumModel _model;
     private bool _isSelected;
     private bool _lockArms;
-    private bool _secondArmEnabled = true;
+    private bool _secondArmEnabled;
     private double _angle1Degrees;
     private double _angle2Degrees;
     private double _heightMillimeters;
