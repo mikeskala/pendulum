@@ -85,12 +85,22 @@ function Assert-GaugeDrawing($Value, $ExpectedLeft, $ExpectedWidth) {
 }
 
 try {
+    Assert-Equal 'default window width' $window.Width 900
+    Assert-Equal 'minimum window width' $window.MinWidth 860
+    Assert-Equal 'panel 4 controls stretch for responsive spacing' $window.FindName('Panel4Controls').HorizontalAlignment ([System.Windows.HorizontalAlignment]::Stretch)
+    Assert-Equal 'panel 4 checkboxes align left' $window.FindName('Panel4Options').HorizontalAlignment ([System.Windows.HorizontalAlignment]::Left)
     $window.Show()
     $window.Width = $window.MinWidth
     $window.Height = $window.MinHeight
     $window.UpdateLayout()
+    if ($window.FindName('Panel3Border').ActualWidth -gt 240) { throw 'Telemetry panel must remain narrow' }
     $selector = $window.FindName('DeltaSelectorControl')
     $viewModel = $window.DataContext
+    Assert-Equal 'gauges are off by default' $viewModel.GaugesVisible $false
+    Assert-Equal 'horizontal gauge is hidden by default' $window.FindName('HorizontalVelocityGauge').IsVisible $false
+    $viewModel.GaugesVisible = $true
+    $window.UpdateLayout()
+    Assert-Equal 'gauges can be enabled' $window.FindName('HorizontalVelocityGauge').IsVisible $true
     Assert-Equal 'default selection' $selector.SelectedValue 'Angle 1'
     Assert-Equal 'default starting angle' $viewModel.StartingAngleDegrees 80
     Assert-Equal 'default lower length' $viewModel.Length2Millimeters 300
@@ -212,6 +222,18 @@ try {
         Assert-Near "aligned $($pair[0]) and $($pair[1])" $firstPosition.X $secondPosition.X
         if ($firstPosition.Y -ge $secondPosition.Y) { throw "$($pair[0]) must appear above $($pair[1])" }
     }
+    $leftGroupX = $fields['Length1Millimeters'].TranslatePoint([System.Windows.Point]::new(0, 0), $window).X
+    $rightGroupX = $fields['Weight1Kg'].TranslatePoint([System.Windows.Point]::new(0, 0), $window).X
+    $groupGap = $rightGroupX - $fields['Length1Millimeters'].TranslatePoint([System.Windows.Point]::new($fields['Length1Millimeters'].ActualWidth, 0), $window).X
+    $window.Width = 1000
+    $window.UpdateLayout()
+    $wideLeftGroupX = $fields['Length1Millimeters'].TranslatePoint([System.Windows.Point]::new(0, 0), $window).X
+    $wideRightGroupX = $fields['Weight1Kg'].TranslatePoint([System.Windows.Point]::new(0, 0), $window).X
+    $wideGroupGap = $wideRightGroupX - $fields['Length1Millimeters'].TranslatePoint([System.Windows.Point]::new($fields['Length1Millimeters'].ActualWidth, 0), $window).X
+    if ($wideLeftGroupX -le $leftGroupX -or $wideRightGroupX -le $rightGroupX) { throw 'Both panel 4 control groups should move right as the window widens' }
+    if ($wideGroupGap -le $groupGap) { throw 'Panel 4 should increase the gap between control groups when space is available' }
+    $window.Width = $window.MinWidth
+    $window.UpdateLayout()
     foreach ($column in @(@('Length1Millimeters', 'Length2Millimeters', 'StartingAngleDegrees', 'Delta', 'Friction'), @('Weight1Kg', 'Weight2Kg', 'SimulationSpeed'))) {
         $expectedX = $fields[$column[0]].TranslatePoint([System.Windows.Point]::new(0, 0), $window).X
         foreach ($name in $column) {
@@ -236,6 +258,10 @@ try {
             }
         }
     }
+    foreach ($name in @('Length1Millimeters', 'Length2Millimeters', 'Weight1Kg', 'Weight2Kg', 'StartingAngleDegrees', 'SimulationSpeed', 'Delta', 'Friction')) {
+        Assert-Equal "$name value alignment" $fields[$name].HorizontalContentAlignment ([System.Windows.HorizontalAlignment]::Right)
+    }
+    if ($window.FindName('Panel4Controls').ActualWidth -gt $window.FindName('Panel4Border').ActualWidth - 20) { throw 'Panel 4 controls exceed the available panel width' }
 
     $viewModel.Friction = 100
     Assert-Near 'friction upper bound' $viewModel.Friction 20

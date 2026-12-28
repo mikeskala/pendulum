@@ -121,7 +121,7 @@ public sealed class MainViewModel : ObservableObject
     private double _delta;
     private string _deltaSelector = "Angle 1";
     private double _friction;
-    private bool _gaugesVisible = true;
+    private bool _gaugesVisible;
     private bool _colorBySpeed;
     private bool _panel2Visible;
     private bool _isRunning;
