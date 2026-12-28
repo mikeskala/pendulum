@@ -72,6 +72,52 @@ public static class PhysicsChecks
         AssertNear("single-arm height derivative", (singleAfter.HeightMeters - singleBefore.HeightMeters) / tinyStep,
             singleBefore.VerticalSpeedMps, 1e-5);
 
+        foreach (Pendulum.App.PendulumMode mode in System.Enum.GetValues(typeof(Pendulum.App.PendulumMode)))
+        {
+            var undampedParameters = new Pendulum.App.PendulumParameters
+            {
+                Length1Meters = 0.5, Length2Meters = 0.3, Mass1Kg = 1, Mass2Kg = 0.4
+            };
+            var dampedParameters = new Pendulum.App.PendulumParameters
+            {
+                Length1Meters = 0.5, Length2Meters = 0.3, Mass1Kg = 1, Mass2Kg = 0.4, Friction = 2
+            };
+            var undamped = new Pendulum.App.DualPendulumModel(undampedParameters);
+            var damped = new Pendulum.App.DualPendulumModel(dampedParameters);
+            var moving = undamped.State;
+            moving.Omega1RadS = 2;
+            moving.Omega2RadS = -1;
+            stateField.SetValue(undamped, moving);
+            stateField.SetValue(damped, moving);
+            const double stepSize = 1.0 / 240.0;
+            undamped.Step(stepSize, mode);
+            damped.Step(stepSize, mode);
+            double dampingFactor = System.Math.Exp(-2 * stepSize);
+            AssertNear($"{mode} upper damping", damped.State.Omega1RadS, undamped.State.Omega1RadS * dampingFactor, 1e-12);
+            AssertNear($"{mode} lower damping", damped.State.Omega2RadS, undamped.State.Omega2RadS * dampingFactor, 1e-12);
+
+            var strongParameters = new Pendulum.App.PendulumParameters
+            {
+                Length1Meters = 0.01, Length2Meters = 0.01, Mass1Kg = 0.001, Mass2Kg = 0.001,
+                Angle1Degrees = 30, Angle2Degrees = 30, Friction = Pendulum.App.PendulumParameters.MaximumFriction
+            };
+            var strong = new Pendulum.App.DualPendulumModel(strongParameters);
+            for (int step = 0; step < 24000; step++)
+            {
+                strong.Step(stepSize, mode);
+                var current = strong.State;
+                if (!System.Double.IsFinite(current.Theta1Rad) || !System.Double.IsFinite(current.Theta2Rad)
+                    || !System.Double.IsFinite(current.Omega1RadS) || !System.Double.IsFinite(current.Omega2RadS)
+                    || System.Math.Abs(current.Omega1RadS) > 1000 || System.Math.Abs(current.Omega2RadS) > 1000)
+                    throw new System.Exception($"{mode}: high-friction motion became unstable");
+            }
+            if (System.Math.Abs(strong.State.Omega1RadS) > 0.01 || System.Math.Abs(strong.State.Theta1Rad) > 0.01)
+                throw new System.Exception($"{mode}: damping did not settle the motion");
+        }
+
+        AssertNear("friction upper limit", new Pendulum.App.PendulumParameters { Friction = 100 }.Friction, 20, 0);
+        AssertNear("friction lower limit", new Pendulum.App.PendulumParameters { Friction = -1 }.Friction, 0, 0);
+
         var hanging = new Pendulum.App.DualPendulumModel(new Pendulum.App.PendulumParameters
         {
             Length1Meters = 0.5, Length2Meters = 0.5, Mass1Kg = 1, Mass2Kg = 1

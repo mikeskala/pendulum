@@ -38,7 +38,7 @@ Implement a rigid double-pendulum model with:
 - Arm 2 length and mass.
 - Arm 1 angle and angular velocity.
 - Arm 2 angle and angular velocity.
-- Optional friction coefficient.
+- Optional damping rate.
 - Elapsed simulation time.
 
 Use angles in radians internally. Convert angles to degrees only for UI display and input.
@@ -53,7 +53,7 @@ Use angles in radians internally. Convert angles to degrees only for UI display 
 - Playback time scale ranges from 0.1× to 4.0× real time, defaults to 1.0×, and has 0.1× step buttons.
 - Clamp invalid values and prevent numerical instability from extreme user input.
 - Normalize or safely handle angle overflow.
-- Apply friction consistently in all modes.
+- Apply friction as an angular-velocity damping rate in all modes, in inverse seconds. Each physics step multiplies angular velocities by exp(-friction * step); the accepted range is 0 to 20 s^-1.
 
 ### 4.4 Kinematics
 Calculate:
@@ -151,7 +151,7 @@ classDiagram
       +double Mass2Kg
       +double Angle1Deg
       +double Angle2Deg
-      +double Friction
+      +double Damping
     }
 
     class PendulumState {
@@ -207,7 +207,7 @@ classDiagram
 │  │                           │  │ Angle: [-][°][+]         │  │
 │  └───────────────────────────┘  │ Delta: [-][value][+]     │  │
 │                                 │ Apply delta to: [list]   │  │
-│                                 │ Friction: [-][value][+]  │  │
+│                                 │ Damping: [-][value][+]   │  │
 │                                 │ [Gauges] [Color by speed]│  │
 │                                 └──────────────────────────┘  │
 └───────────────────────────────────────────────────────────────┘
@@ -223,7 +223,7 @@ Each panel has its own second-arm toggle. Lock controls, in-canvas angle/height 
 - Weight 1 and weight 2 in kg.
 - One common starting angle in degrees for both arms.
 - Delta value.
-- Friction.
+- Damping.
 
 ### Numeric steppers
 - Add minus and plus buttons to every editable input.
@@ -238,7 +238,7 @@ Recommended initial ranges:
 - Weight: 0.001–100 kg.
 - Angles: −180° to 180°.
 - Delta: positive or negative; resulting panel-2 lengths and weights have minimum values as described above.
-- Friction: 0 or positive, with a final coefficient unit selected during implementation.
+- Damping: angular-velocity damping rate from 0 to 20 s^-1.
 
 ### Read-only outputs
 - Pendulum 1 angle.

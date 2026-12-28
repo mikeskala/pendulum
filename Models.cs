@@ -5,19 +5,27 @@ namespace Pendulum.App;
 public enum PendulumMode
 {
     FullDual,
-    UpperArmOnly,
-    LockedRigid
+    UpperArmOnly
 }
 
 public sealed class PendulumParameters
 {
+    public const double MaximumFriction = 20;
+    private double _friction;
+
     public double Length1Meters { get; init; }
     public double Length2Meters { get; init; }
     public double Mass1Kg { get; init; }
     public double Mass2Kg { get; init; }
     public double Angle1Degrees { get; init; }
     public double Angle2Degrees { get; init; }
-    public double Friction { get; init; }
+    public double Friction
+    {
+        get => _friction;
+        init => _friction = double.IsFinite(value)
+            ? Math.Clamp(value, 0, MaximumFriction)
+            : throw new ArgumentOutOfRangeException(nameof(value));
+    }
 }
 
 public struct PendulumState
@@ -76,15 +84,14 @@ public sealed class DualPendulumModel
         {
             StepUpperArm(dt);
         }
-        else if (mode == PendulumMode.LockedRigid)
-        {
-            StepLockedRigid(dt);
-        }
         else
         {
             StepFullDual(dt);
         }
 
+        double velocityDamping = Math.Exp(-Math.Max(_parameters.Friction, 0) * dt);
+        _state.Omega1RadS *= velocityDamping;
+        _state.Omega2RadS *= velocityDamping;
         _state.ElapsedSeconds += dt;
     }
 
@@ -95,9 +102,7 @@ public sealed class DualPendulumModel
         double mass = Math.Max(_parameters.Mass1Kg, 0.001);
         double inertia = mass * momentArm * momentArm;
         double torque = -mass * g * momentArm * Math.Sin(_state.Theta1Rad);
-        double dampingTorque = -_parameters.Friction * _state.Omega1RadS;
-
-        double omega = _state.Omega1RadS + (torque + dampingTorque) / inertia * dt;
+        double omega = _state.Omega1RadS + torque / inertia * dt;
         double theta = _state.Theta1Rad + omega * dt;
 
         _state.Omega1RadS = omega;
@@ -106,34 +111,9 @@ public sealed class DualPendulumModel
         _state.Theta2Rad = theta;
     }
 
-    private void StepLockedRigid(double dt)
-    {
-        const double g = 9.81;
-        double l1 = _parameters.Length1Meters;
-        double l2 = _parameters.Length2Meters;
-        double m1 = _parameters.Mass1Kg;
-        double m2 = _parameters.Mass2Kg;
-        double rigidLength = l1 + l2;
-        double inertia = m1 * l1 * l1 + m2 * rigidLength * rigidLength;
-        double torque = -(m1 * g * l1 + m2 * g * rigidLength) * Math.Sin(_state.Theta1Rad);
-        double dampingTorque = -_parameters.Friction * _state.Omega1RadS;
-
-        double omega = _state.Omega1RadS + (torque + dampingTorque) / Math.Max(inertia, 0.0001) * dt;
-        double theta = _state.Theta1Rad + omega * dt;
-
-        _state.Omega1RadS = omega;
-        _state.Theta1Rad = theta;
-        _state.Omega2RadS = omega;
-        _state.Theta2Rad = theta;
-    }
-
     private void StepFullDual(double dt)
     {
         _state = Rk4(_state, dt);
-
-        double velocityDamping = Math.Exp(-Math.Max(_parameters.Friction, 0) * dt);
-        _state.Omega1RadS *= velocityDamping;
-        _state.Omega2RadS *= velocityDamping;
     }
 
     private PendulumState Rk4(PendulumState initial, double dt)

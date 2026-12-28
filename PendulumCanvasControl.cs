@@ -97,16 +97,8 @@ public sealed class PendulumCanvasControl : FrameworkElement
         double x2;
         double y2;
 
-        if (Mode == PendulumMode.LockedRigid)
-        {
-            x2 = pivotX + (l1Pixels + l2Pixels) * Math.Sin(state.Theta1Rad);
-            y2 = pivotY + (l1Pixels + l2Pixels) * Math.Cos(state.Theta1Rad);
-        }
-        else
-        {
-            x2 = x1 + l2Pixels * Math.Sin(state.Theta2Rad);
-            y2 = y1 + l2Pixels * Math.Cos(state.Theta2Rad);
-        }
+        x2 = x1 + l2Pixels * Math.Sin(state.Theta2Rad);
+        y2 = y1 + l2Pixels * Math.Cos(state.Theta2Rad);
 
         dc.DrawLine(armPen, new Point(x1, y1), new Point(x2, y2));
 

@@ -25,7 +25,6 @@ public sealed class PendulumPanelViewModel : ObservableObject
 {
     private readonly DualPendulumModel _model;
     private bool _isSelected;
-    private bool _lockArms;
     private bool _secondArmEnabled;
     private double _angle1Degrees;
     private double _angle2Degrees;
@@ -49,19 +48,6 @@ public sealed class PendulumPanelViewModel : ObservableObject
         set => Set(ref _isSelected, value);
     }
 
-    public bool LockArms
-    {
-        get => _lockArms;
-        set
-        {
-            if (SetAndReturn(ref _lockArms, value))
-            {
-                SecondArmEnabled = true;
-                Notify(nameof(Mode));
-            }
-        }
-    }
-
     public bool SecondArmEnabled
     {
         get => _secondArmEnabled;
@@ -69,15 +55,12 @@ public sealed class PendulumPanelViewModel : ObservableObject
         {
             if (SetAndReturn(ref _secondArmEnabled, value))
             {
-                if (!value) LockArms = false;
                 Notify(nameof(Mode));
             }
         }
     }
 
-    public PendulumMode Mode => LockArms
-        ? PendulumMode.LockedRigid
-        : SecondArmEnabled ? PendulumMode.FullDual : PendulumMode.UpperArmOnly;
+    public PendulumMode Mode => SecondArmEnabled ? PendulumMode.FullDual : PendulumMode.UpperArmOnly;
 
     public double Angle1Degrees { get => _angle1Degrees; private set => Set(ref _angle1Degrees, value); }
     public double Angle2Degrees { get => _angle2Degrees; private set => Set(ref _angle2Degrees, value); }
@@ -276,7 +259,12 @@ public sealed class MainViewModel : ObservableObject
     public double Friction
     {
         get => _friction;
-        set { Set(ref _friction, Math.Max(0, value)); RebuildParameters(); }
+        set
+        {
+            if (!double.IsFinite(value)) return;
+            Set(ref _friction, Math.Clamp(value, 0, PendulumParameters.MaximumFriction));
+            RebuildParameters();
+        }
     }
 
     public bool GaugesVisible { get => _gaugesVisible; set => Set(ref _gaugesVisible, value); }

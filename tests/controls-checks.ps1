@@ -228,6 +228,23 @@ try {
         }
     }
 
+    $viewModel.Friction = 100
+    Assert-Near 'friction upper bound' $viewModel.Friction 20
+    Assert-Near 'model receives bounded friction' $viewModel.Panels[0].Model.Parameters.Friction 20
+    $viewModel.Friction = -1
+    Assert-Near 'friction lower bound' $viewModel.Friction 0
+    $viewModel.Friction = [double]::NaN
+    Assert-Near 'non-finite friction is ignored' $viewModel.Friction 0
+    $viewModel.Friction = [double]::PositiveInfinity
+    Assert-Near 'infinite friction is ignored' $viewModel.Friction 0
+    [void]$fields['Friction'].Focus()
+    $fields['Friction'].Text = '100'
+    Assert-Near 'entered friction is bounded' $viewModel.Friction 20
+    [void]$fields['Delta'].Focus()
+    $window.UpdateLayout()
+    Assert-Equal 'friction field shows applied bound' $fields['Friction'].Text '20.000'
+    $viewModel.Friction = 0
+
     foreach ($panel in $viewModel.Panels) { $panel.SecondArmEnabled = $true }
     $canvas = $window.FindName('Panel1Canvas')
     $firstRadii = Get-MassRadii $canvas
