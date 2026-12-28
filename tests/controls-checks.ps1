@@ -96,6 +96,15 @@ try {
     Assert-Equal 'default lower length' $viewModel.Length2Millimeters 300
     Assert-Equal 'default lower weight' $viewModel.Weight2Kg 0.4
     Assert-Equal 'default delta' $viewModel.Delta 0
+    Assert-Equal 'panel 2 hidden by default' $viewModel.Panel2Visible $false
+    Assert-Equal 'panel 2 initially collapsed' $window.FindName('Panel2Canvas').IsVisible $false
+    if ($window.FindName('Panel1Canvas').ActualWidth -lt $window.FindName('TopPanelsGrid').ActualWidth * 0.9) { throw 'Panel 1 must fill the top when panel 2 is hidden' }
+    $viewModel.Panel2Visible = $true
+    $window.UpdateLayout()
+    Assert-Equal 'panel 2 can be shown' $window.FindName('Panel2Canvas').IsVisible $true
+    if ($window.FindName('Panel1Canvas').ActualWidth -ge $window.FindName('TopPanelsGrid').ActualWidth * 0.6) { throw 'Panel 1 must return to one column when panel 2 is shown' }
+    $viewModel.Panel2Visible = $false
+    $window.UpdateLayout()
     foreach ($panel in $viewModel.Panels) {
         Assert-Equal "panel $($panel.Number) second arm defaults off" $panel.SecondArmEnabled $false
         Assert-Equal "panel $($panel.Number) defaults to upper-arm-only mode" $panel.Mode ([Pendulum.App.PendulumMode]::UpperArmOnly)
