@@ -20,7 +20,8 @@ public partial class MainWindow : Window
 {
     private readonly MainViewModel _viewModel = new();
     private readonly Stopwatch _clock = Stopwatch.StartNew();
-    private TimeSpan _lastRenderingTime;
+    private TimeSpan _lastFrameClock;
+    private TimeSpan? _lastRenderingTime;
     private TimeSpan _fpsWindowStart;
     private int _fpsFrameCount;
 
@@ -29,16 +30,23 @@ public partial class MainWindow : Window
         InitializeComponent();
         DataContext = _viewModel;
         _fpsWindowStart = _clock.Elapsed;
-        _lastRenderingTime = _fpsWindowStart;
+        _lastFrameClock = _fpsWindowStart;
         CompositionTarget.Rendering += OnRendering;
         Closed += (_, _) => CompositionTarget.Rendering -= OnRendering;
     }
 
     private void OnRendering(object? sender, EventArgs e)
     {
+        // WPF can raise Rendering several times for one frame; repeats carry the same RenderingTime.
+        if (e is RenderingEventArgs rendering)
+        {
+            if (rendering.RenderingTime == _lastRenderingTime) return;
+            _lastRenderingTime = rendering.RenderingTime;
+        }
+
         TimeSpan now = _clock.Elapsed;
-        double elapsed = (now - _lastRenderingTime).TotalSeconds;
-        _lastRenderingTime = now;
+        double elapsed = (now - _lastFrameClock).TotalSeconds;
+        _lastFrameClock = now;
 
         _viewModel.Advance(elapsed);
         Panel1Canvas.InvalidateVisual();

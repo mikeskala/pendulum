@@ -165,6 +165,19 @@ try {
     Assert-Equal 'reset clears running state' $viewModel.IsRunning $false
     Assert-Equal 'reset restores start label' $runButton.Content '▶ Start'
 
+    $privateInstance = [System.Reflection.BindingFlags]'Instance,NonPublic'
+    $onRendering = [Pendulum.App.MainWindow].GetMethod('OnRendering', $privateInstance)
+    $frameClock = [Pendulum.App.MainWindow].GetField('_lastFrameClock', $privateInstance)
+    $renderingConstructor = [System.Windows.Media.RenderingEventArgs].GetConstructor($privateInstance, $null, [Type[]]@([TimeSpan]), $null)
+    $firstFrame = $renderingConstructor.Invoke(@([TimeSpan]::FromDays(1)))
+    [void]$onRendering.Invoke($window, @($null, $firstFrame))
+    $clockAfterFrame = $frameClock.GetValue($window)
+    [void]$onRendering.Invoke($window, @($null, $firstFrame))
+    Assert-Equal 'repeated rendering event is ignored' $frameClock.GetValue($window) $clockAfterFrame
+    $secondFrame = $renderingConstructor.Invoke(@([TimeSpan]::FromDays(2)))
+    [void]$onRendering.Invoke($window, @($null, $secondFrame))
+    if ($frameClock.GetValue($window) -le $clockAfterFrame) { throw 'A new rendering frame must be processed' }
+
     $timing = [Pendulum.App.MainViewModel]::new()
     $timing.SimulationSpeed = 4
     $timing.StartCommand.Execute($null)
