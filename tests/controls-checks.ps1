@@ -160,6 +160,21 @@ try {
     Assert-Equal 'reset stops engine' $viewModel.Engine.IsRunning $false
     Assert-Equal 'reset clears running state' $viewModel.IsRunning $false
     Assert-Equal 'reset restores start label' $runButton.Content '▶ Start'
+
+    $timing = [Pendulum.App.MainViewModel]::new()
+    $timing.SimulationSpeed = 4
+    $timing.StartCommand.Execute($null)
+    for ($frame = 0; $frame -lt 300; $frame++) { $timing.Advance(1 / 30) }
+    $fastElapsed = $timing.Panels[0].Model.State.ElapsedSeconds
+    if ([Math]::Abs($fastElapsed - 40) -gt 0.01) { throw "4x playback at 30 FPS: expected 40 s, got $fastElapsed" }
+    $timing.Advance(10)
+    if ($timing.Engine.AccumulatedSeconds -ge 1 / 240) { throw 'A stalled frame must not leave a backlog' }
+    $stalledElapsed = $timing.Panels[0].Model.State.ElapsedSeconds
+    if ($stalledElapsed - $fastElapsed -gt 0.26) { throw 'A stalled frame must be capped' }
+    $timing.SimulationSpeed = 0.1
+    for ($frame = 0; $frame -lt 30; $frame++) { $timing.Advance(1 / 30) }
+    if ([Math]::Abs($timing.Panels[0].Model.State.ElapsedSeconds - $stalledElapsed - 0.1) -gt 0.01) { throw 'A lower time scale must apply immediately' }
+
     Assert-GaugeDrawing 0 0 0
     Assert-GaugeDrawing 2.5 0 100
     Assert-GaugeDrawing -2.5 0 0

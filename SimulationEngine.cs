@@ -4,6 +4,9 @@ namespace Pendulum.App;
 
 public sealed class SimulationEngine
 {
+    private const double FixedStep = 1.0 / 240.0;
+    private const double MaximumFrameSeconds = 0.25;
+
     private readonly DualPendulumModel _panel1;
     private readonly DualPendulumModel _panel2;
 
@@ -18,7 +21,7 @@ public sealed class SimulationEngine
     public DualPendulumModel Panel1 => _panel1;
     public DualPendulumModel Panel2 => _panel2;
 
-    // Accumulated time in seconds for the simulation, confirming fixed-step playback semantics
+    // Simulated time not yet integrated; always less than one fixed step after Advance
     public double AccumulatedSeconds { get; private set; }
 
     public void Start() => IsRunning = true;
@@ -37,15 +40,14 @@ public sealed class SimulationEngine
     {
         if (!IsRunning) return;
 
-        AccumulatedSeconds += Math.Min(Math.Max(realElapsedSeconds * SimulationSpeed, 0), 0.25);
-        double fixedStep = 1.0 / 240.0; // Fixed physics sample interval set to 240 Hz
+        // Time beyond the cap is dropped, which bounds the steps per frame and leaves no backlog after a stall.
+        AccumulatedSeconds += Math.Clamp(realElapsedSeconds * SimulationSpeed, 0, MaximumFrameSeconds);
 
-        int safetyLimit = 20;
-        while (AccumulatedSeconds >= fixedStep && safetyLimit-- > 0)
+        while (AccumulatedSeconds >= FixedStep)
         {
-            _panel1.Step(fixedStep, panel1Mode);
-            _panel2.Step(fixedStep, panel2Mode);
-            AccumulatedSeconds -= fixedStep;
+            _panel1.Step(FixedStep, panel1Mode);
+            _panel2.Step(FixedStep, panel2Mode);
+            AccumulatedSeconds -= FixedStep;
         }
     }
 }

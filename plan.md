@@ -85,7 +85,7 @@ Parameter edits preserve both simulations' current positions, velocities, and el
 - The combined `Start`/`Stop` button starts fixed-step accumulation or pauses it while preserving the current state.
 - `Reset` stops the engine and restores parameters and initial angles.
 - Physics ticks remain independent of actual rendering FPS.
-- The current per-frame step limit can prevent the requested time scale from being reached at low frame rates; addressing this remains outstanding.
+- Each frame runs all due physics steps, up to 0.25 simulated seconds. Time beyond that cap is dropped rather than queued, so 4.0× playback keeps up down to 16 FPS.
 - The FPS readout reports actual rendered frames, not requested physics ticks.
 - Stop updating or reduce refresh frequency when the window is minimized if practical.
 - Preserve at least 60 rendered frames per second where hardware permits.
