@@ -569,6 +569,23 @@ try {
         if ($null -ne $drawing.Brush -and -not $drawing.Brush.IsFrozen) { throw 'Canvas brushes must be frozen' }
         if ($null -ne $drawing.Pen -and -not $drawing.Pen.IsFrozen) { throw 'Canvas pens must be frozen' }
     }
+
+    $diagonal = $panel.Model.State
+    $diagonal.Theta1Rad = [Math]::PI / 4
+    $diagonal.Theta2Rad = [Math]::PI / 4
+    $diagonal.Omega1RadS = 2.5 / $panel.Model.Parameters.Length1Meters
+    $diagonal.Omega2RadS = 0
+    $stateField.SetValue($panel.Model, $diagonal)
+    $panel.SecondArmEnabled = $false
+    $visual = [System.Windows.Media.DrawingVisual]::new()
+    $context = $visual.RenderOpen()
+    [void][Pendulum.App.PendulumCanvasControl].GetMethod('OnRender', $privateInstance).Invoke($canvas, @($context))
+    $context.Close()
+    $ellipses = @($visual.Drawing.Children | Where-Object {
+        $_ -is [System.Windows.Media.GeometryDrawing] -and $_.Geometry -is [System.Windows.Media.EllipseGeometry]
+    })
+    Assert-Equal 'diagonal motion is colored by its true speed' $ellipses[1].Brush.Color ([Pendulum.App.SpeedScale]::BrushFor(2.5).Color)
+    $panel.SecondArmEnabled = $true
     $viewModel.ColorBySpeed = $false
     [void][Pendulum.App.SpeedScale]::BrushFor([double]::NaN)
     [void][Pendulum.App.SpeedScale]::BrushFor([double]::PositiveInfinity)

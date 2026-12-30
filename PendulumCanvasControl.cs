@@ -160,7 +160,9 @@ public sealed class PendulumCanvasControl : FrameworkElement
         dc.DrawLine(ArmPen, new Point(pivotX, pivotY), new Point(x1, y1));
 
         Brush? speedBrush = ColorBySpeed
-            ? SpeedScale.BrushFor(Math.Abs(kinematics.HorizontalSpeedMps) + Math.Abs(kinematics.VerticalSpeedMps))
+            ? SpeedScale.BrushFor(Math.Sqrt(
+                kinematics.HorizontalSpeedMps * kinematics.HorizontalSpeedMps
+                + kinematics.VerticalSpeedMps * kinematics.VerticalSpeedMps))
             : null;
 
         dc.DrawEllipse(speedBrush ?? Mass1Brush, null, new Point(x1, y1), mass1Radius, mass1Radius);
