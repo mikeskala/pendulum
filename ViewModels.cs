@@ -194,46 +194,45 @@ public sealed class MainViewModel : ObservableObject
         get => _simulationSpeed;
         set
         {
-            var next = Math.Clamp(value, 0.1, 4.0);
-            Set(ref _simulationSpeed, next);
-            Engine.SimulationSpeed = next;
+            if (SetFinite(ref _simulationSpeed, value, 0.1, 4.0))
+                Engine.SimulationSpeed = _simulationSpeed;
         }
     }
 
     public double Length1Millimeters
     {
         get => _length1Millimeters;
-        set { Set(ref _length1Millimeters, Math.Clamp(value, 10, 2000)); RebuildParameters(); }
+        set { if (SetFinite(ref _length1Millimeters, value, 10, 2000)) RebuildParameters(); }
     }
 
     public double Length2Millimeters
     {
         get => _length2Millimeters;
-        set { Set(ref _length2Millimeters, Math.Clamp(value, 10, 2000)); RebuildParameters(); }
+        set { if (SetFinite(ref _length2Millimeters, value, 10, 2000)) RebuildParameters(); }
     }
 
     public double Weight1Kg
     {
         get => _weight1Kg;
-        set { Set(ref _weight1Kg, Math.Clamp(value, 0.001, 100)); RebuildParameters(); }
+        set { if (SetFinite(ref _weight1Kg, value, 0.001, 100)) RebuildParameters(); }
     }
 
     public double Weight2Kg
     {
         get => _weight2Kg;
-        set { Set(ref _weight2Kg, Math.Clamp(value, 0.001, 100)); RebuildParameters(); }
+        set { if (SetFinite(ref _weight2Kg, value, 0.001, 100)) RebuildParameters(); }
     }
 
     public double StartingAngleDegrees
     {
         get => _startingAngleDegrees;
-        set { Set(ref _startingAngleDegrees, Math.Clamp(value, -180, 180)); RebuildParameters(); }
+        set { if (SetFinite(ref _startingAngleDegrees, value, -180, 180)) RebuildParameters(); }
     }
 
     public double Delta
     {
         get => _delta;
-        set { Set(ref _delta, value); RebuildParameters(); }
+        set { if (SetFinite(ref _delta, value, double.MinValue, double.MaxValue)) RebuildParameters(); }
     }
 
     public string DeltaSelector
@@ -260,12 +259,7 @@ public sealed class MainViewModel : ObservableObject
     public double Friction
     {
         get => _friction;
-        set
-        {
-            if (!double.IsFinite(value)) return;
-            Set(ref _friction, Math.Clamp(value, 0, PendulumParameters.MaximumFriction));
-            RebuildParameters();
-        }
+        set { if (SetFinite(ref _friction, value, 0, PendulumParameters.MaximumFriction)) RebuildParameters(); }
     }
 
     public bool GaugesVisible { get => _gaugesVisible; set => Set(ref _gaugesVisible, value); }
@@ -361,6 +355,14 @@ public sealed class MainViewModel : ObservableObject
     private static void ReplaceModel(DualPendulumModel target, PendulumParameters parameters)
     {
         target.ReplaceParameters(parameters);
+    }
+
+    // Clamps and stores a finite value; NaN and infinities are rejected so they cannot reach the simulation.
+    private bool SetFinite(ref double field, double value, double minimum, double maximum, [CallerMemberName] string? name = null)
+    {
+        if (!double.IsFinite(value)) return false;
+        Set(ref field, Math.Clamp(value, minimum, maximum), name);
+        return true;
     }
 
     private void StepNumeric(object? parameter)

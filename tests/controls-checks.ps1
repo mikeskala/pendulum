@@ -288,6 +288,20 @@ try {
     Assert-Equal 'friction field shows applied bound' $fields['Friction'].Text '20.000'
     $viewModel.Friction = 0
 
+    foreach ($name in @('Length1Millimeters', 'Length2Millimeters', 'Weight1Kg', 'Weight2Kg', 'StartingAngleDegrees', 'SimulationSpeed', 'Delta', 'Friction')) {
+        $originalValue = $viewModel.$name
+        $originalText = $fields[$name].Text
+        foreach ($invalid in @([double]::NaN, [double]::PositiveInfinity, [double]::NegativeInfinity)) {
+            $viewModel.$name = $invalid
+            Assert-Equal "$name rejects $invalid" $viewModel.$name $originalValue
+        }
+        [void]$fields[$name].Focus()
+        $fields[$name].Text = 'NaN'
+        Send-Enter $fields[$name]
+        Assert-Equal "$name rejects typed NaN" $viewModel.$name $originalValue
+        Assert-Equal "$name field recovers from typed NaN" $fields[$name].Text $originalText
+    }
+
     $lengthField = $fields['Length1Millimeters']
     [void]$lengthField.Focus()
     $lengthField.SelectAll()
