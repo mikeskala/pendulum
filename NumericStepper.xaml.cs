@@ -21,7 +21,10 @@ public partial class NumericStepper : UserControl
         nameof(Range), typeof(NumericRange), typeof(NumericStepper), new PropertyMetadata(NumericRange.Unlimited));
 
     public static readonly DependencyProperty StepProperty = DependencyProperty.Register(
-        nameof(Step), typeof(double), typeof(NumericStepper), new PropertyMetadata(1.0));
+        nameof(Step), typeof(double), typeof(NumericStepper), new PropertyMetadata(1.0, OnStepDescriptionChanged));
+
+    public static readonly DependencyProperty UnitProperty = DependencyProperty.Register(
+        nameof(Unit), typeof(string), typeof(NumericStepper), new PropertyMetadata("", OnStepDescriptionChanged));
 
     public static readonly DependencyProperty LabelProperty = DependencyProperty.Register(
         nameof(Label), typeof(string), typeof(NumericStepper), new PropertyMetadata(""));
@@ -39,12 +42,14 @@ public partial class NumericStepper : UserControl
     {
         InitializeComponent();
         ShowValue();
+        ShowStepDescription();
     }
 
     public double Value { get => (double)GetValue(ValueProperty); set => SetValue(ValueProperty, value); }
     public string Format { get => (string)GetValue(FormatProperty); set => SetValue(FormatProperty, value); }
     public NumericRange Range { get => (NumericRange)GetValue(RangeProperty); set => SetValue(RangeProperty, value); }
     public double Step { get => (double)GetValue(StepProperty); set => SetValue(StepProperty, value); }
+    public string Unit { get => (string)GetValue(UnitProperty); set => SetValue(UnitProperty, value); }
     public string Label { get => (string)GetValue(LabelProperty); set => SetValue(LabelProperty, value); }
     public string LabelNote { get => (string)GetValue(LabelNoteProperty); set => SetValue(LabelNoteProperty, value); }
     public string? FieldToolTip { get => (string?)GetValue(FieldToolTipProperty); set => SetValue(FieldToolTipProperty, value); }
@@ -54,6 +59,18 @@ public partial class NumericStepper : UserControl
 
     private static void OnDisplayChanged(DependencyObject sender, DependencyPropertyChangedEventArgs e)
         => ((NumericStepper)sender).ShowValue();
+
+    private static void OnStepDescriptionChanged(DependencyObject sender, DependencyPropertyChangedEventArgs e)
+        => ((NumericStepper)sender).ShowStepDescription();
+
+    private void ShowStepDescription()
+    {
+        string step = WithUnit(Step.ToString("0.###", CultureInfo.InvariantCulture));
+        DecreaseButton.ToolTip = $"Decrease by {step}.";
+        IncreaseButton.ToolTip = $"Increase by {step}.";
+    }
+
+    private string WithUnit(string number) => Unit is "" or "°" or "×" ? number + Unit : $"{number} {Unit}";
 
     private void ShowValue() => ValueBox.Text = DisplayText;
 

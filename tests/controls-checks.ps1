@@ -252,6 +252,16 @@ try {
     if ($null -eq $window.Icon -or $window.Icon.Width -le 0) { throw 'Application window icon is missing' }
     if ($selector.ActualWidth -gt 140 -or $selector.ActualWidth -lt 100) { throw 'Delta selector width is incorrect' }
 
+    $interactiveTypes = @([System.Windows.Controls.Button], [System.Windows.Controls.TextBox], [System.Windows.Controls.CheckBox],
+        [System.Windows.Controls.ComboBox], [Pendulum.App.VelocityGaugeControl], [Pendulum.App.PendulumCanvasControl])
+    foreach ($control in (Get-VisualChildren $window)) {
+        if ($interactiveTypes | Where-Object { $control -is $_ }) {
+            if ([string]::IsNullOrWhiteSpace($control.ToolTip)) { throw "$($control.GetType().Name) '$($control.Name)' has no tooltip" }
+        }
+    }
+    Assert-Equal 'stepper tooltip shows step and unit' $window.FindName('Length1Field').FindName('IncreaseButton').ToolTip 'Increase by 10 mm.'
+    Assert-Equal 'delta stepper tooltip shows unit' $window.FindName('DeltaField').FindName('DecreaseButton').ToolTip 'Decrease by 0.001°.'
+
     $fields = @{}
     foreach ($child in (Get-VisualChildren $window)) {
         if ($child -is [Pendulum.App.NumericStepper]) {
