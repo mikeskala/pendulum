@@ -526,6 +526,61 @@ try {
     Assert-Equal 'starting angle stepper' $viewModel.Settings.StartingAngleDegrees 46
     $viewModel.Settings.DeltaSelector = 'Weight1'
     Assert-Equal 'view model updates selection' $selector.SelectedValue 'Weight1'
+
+    $panel = $viewModel.Panels[0]
+    $canvas = $window.FindName('Panel1Canvas')
+    $frameDay = 3
+    function Invoke-Frame {
+        Start-Sleep -Milliseconds 20
+        $script:frameDay++
+        [void]$onRendering.Invoke($window, @($null, $renderingConstructor.Invoke(@([TimeSpan]::FromDays($script:frameDay)))))
+    }
+    $version = $panel.StateVersion
+    Invoke-Frame
+    Assert-Equal 'stopped simulation does not redraw' $panel.StateVersion $version
+    $height = $panel.HeightMillimeters
+    $panel.SecondArmEnabled = -not $panel.SecondArmEnabled
+    if ($panel.HeightMillimeters -eq $height) { throw 'Second arm toggle must update the height while stopped' }
+    $panel.SecondArmEnabled = -not $panel.SecondArmEnabled
+    $version = $panel.StateVersion
+    $viewModel.Settings.Length1Millimeters += 10
+    if ($panel.StateVersion -eq $version) { throw 'Parameter edits must redraw while stopped' }
+    $viewModel.Start()
+    $version = $panel.StateVersion
+    Invoke-Frame
+    if ($panel.StateVersion -eq $version) { throw 'Running simulation must redraw' }
+    Assert-Equal 'canvas follows the panel state' $canvas.StateVersion $panel.StateVersion
+    $window.WindowState = [System.Windows.WindowState]::Minimized
+    $version = $panel.StateVersion
+    $elapsed = $panel.Model.State.ElapsedSeconds
+    Invoke-Frame
+    Assert-Equal 'minimized window does not redraw' $panel.StateVersion $version
+    if ($panel.Model.State.ElapsedSeconds -le $elapsed) { throw 'Physics must continue while minimized' }
+    $window.WindowState = [System.Windows.WindowState]::Normal
+    $viewModel.Stop()
+
+    $viewModel.ColorBySpeed = $true
+    $visual = [System.Windows.Media.DrawingVisual]::new()
+    $context = $visual.RenderOpen()
+    [void][Pendulum.App.PendulumCanvasControl].GetMethod('OnRender', $privateInstance).Invoke($canvas, @($context))
+    $context.Close()
+    foreach ($drawing in $visual.Drawing.Children) {
+        if ($drawing -isnot [System.Windows.Media.GeometryDrawing]) { continue }
+        if ($null -ne $drawing.Brush -and -not $drawing.Brush.IsFrozen) { throw 'Canvas brushes must be frozen' }
+        if ($null -ne $drawing.Pen -and -not $drawing.Pen.IsFrozen) { throw 'Canvas pens must be frozen' }
+    }
+    $viewModel.ColorBySpeed = $false
+    [void][Pendulum.App.SpeedScale]::BrushFor([double]::NaN)
+    [void][Pendulum.App.SpeedScale]::BrushFor([double]::PositiveInfinity)
+
+    $gauge = [Pendulum.App.GaugeViewModel]::new()
+    $notifications = [System.Collections.Generic.List[string]]::new()
+    $gauge.add_PropertyChanged({ param($sender, $change) $notifications.Add($change.PropertyName) })
+    $gauge.Value = 2
+    $gauge.Value = 2
+    $gauge.Value = 6
+    Assert-Equal 'gauge notifies only about changes' ($notifications -join ',') 'Value,Value,IsOutOfRange'
+
     $selector.IsDropDownOpen = $true
     $window.UpdateLayout()
     Assert-Equal 'dropdown opens' $selector.IsDropDownOpen $true

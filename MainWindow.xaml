@@ -106,7 +106,7 @@
             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
             <Border Grid.Column="0" Style="{StaticResource Panel1Border}" Margin="0,0,6,6">
                 <Grid><Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                    <local:PendulumCanvasControl x:Name="Panel1Canvas" Grid.Row="0" Model="{Binding Panels[0].Model}" Mode="{Binding Panels[0].Mode}" IsSelected="{Binding Panels[0].IsSelected}" ColorBySpeed="{Binding ColorBySpeed}" MouseLeftButtonDown="SelectPanel1" ToolTip="Click to select panel 1 for telemetry and gauges."/>
+                    <local:PendulumCanvasControl x:Name="Panel1Canvas" Grid.Row="0" Model="{Binding Panels[0].Model}" Mode="{Binding Panels[0].Mode}" StateVersion="{Binding Panels[0].StateVersion}" IsSelected="{Binding Panels[0].IsSelected}" ColorBySpeed="{Binding ColorBySpeed}" MouseLeftButtonDown="SelectPanel1" ToolTip="Click to select panel 1 for telemetry and gauges."/>
                     <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,8,0,0">
                         <TextBlock Text="Angle: " FontWeight="SemiBold"/><TextBox Text="{Binding Panels[0].Angle1Degrees, StringFormat={}{0:F2}°, Mode=OneWay}" IsReadOnly="True" MinWidth="85" Margin="4,0,14,0" ToolTip="Live angle of pendulum 1."/>
                         <TextBlock Text="Height: "/><TextBox Text="{Binding Panels[0].HeightMillimeters, StringFormat={}{0:F1} mm, Mode=OneWay}" IsReadOnly="True" MinWidth="110" Margin="4,0,14,0" ToolTip="Center-of-gravity height above the pivot."/>
@@ -116,7 +116,7 @@
             </Border>
             <Border Grid.Column="1" Visibility="{Binding Panel2Visible, Converter={StaticResource BooleanToVisibilityConverter}}" Style="{StaticResource SectionBorder}" Margin="6,0,0,6">
                 <Grid><Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                    <local:PendulumCanvasControl x:Name="Panel2Canvas" Grid.Row="0" Model="{Binding Panels[1].Model}" Mode="{Binding Panels[1].Mode}" IsSelected="{Binding Panels[1].IsSelected}" ColorBySpeed="{Binding ColorBySpeed}" MouseLeftButtonDown="SelectPanel2" ToolTip="Click to select panel 2 for telemetry and gauges."/>
+                    <local:PendulumCanvasControl x:Name="Panel2Canvas" Grid.Row="0" Model="{Binding Panels[1].Model}" Mode="{Binding Panels[1].Mode}" StateVersion="{Binding Panels[1].StateVersion}" IsSelected="{Binding Panels[1].IsSelected}" ColorBySpeed="{Binding ColorBySpeed}" MouseLeftButtonDown="SelectPanel2" ToolTip="Click to select panel 2 for telemetry and gauges."/>
                     <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,8,0,0">
                         <TextBlock Text="Angle: " FontWeight="SemiBold"/><TextBox Text="{Binding Panels[1].Angle1Degrees, StringFormat={}{0:F2}°, Mode=OneWay}" IsReadOnly="True" MinWidth="85" Margin="4,0,14,0" ToolTip="Live angle of pendulum 1."/>
                         <TextBlock Text="Height: "/><TextBox Text="{Binding Panels[1].HeightMillimeters, StringFormat={}{0:F1} mm, Mode=OneWay}" IsReadOnly="True" MinWidth="110" Margin="4,0,14,0" ToolTip="Center-of-gravity height above the pivot."/>

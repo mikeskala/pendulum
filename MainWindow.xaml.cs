@@ -42,9 +42,9 @@ public partial class MainWindow : Window
         double elapsed = (now - _lastFrameClock).TotalSeconds;
         _lastFrameClock = now;
 
-        _viewModel.Advance(elapsed);
-        Panel1Canvas.InvalidateVisual();
-        Panel2Canvas.InvalidateVisual();
+        // A stopped simulation needs no redraw, and a minimized window only needs the physics to continue.
+        if (_viewModel.IsRunning)
+            _viewModel.Advance(elapsed, refreshDisplay: WindowState != WindowState.Minimized);
 
         _fpsFrameCount++;
         double fpsElapsed = (now - _fpsWindowStart).TotalSeconds;

@@ -10,6 +10,9 @@ public sealed class VelocityGaugeControl : FrameworkElement
         nameof(Value), typeof(double), typeof(VelocityGaugeControl),
         new FrameworkPropertyMetadata(0.0, FrameworkPropertyMetadataOptions.AffectsRender));
 
+    private static readonly Brush TrackBrush = SpeedScale.FrozenBrush(Color.FromRgb(37, 50, 74));
+    private static readonly Brush FillBrush = SpeedScale.FrozenBrush(Color.FromRgb(80, 167, 255));
+
     public double Value
     {
         get => (double)GetValue(ValueProperty);
@@ -23,10 +26,10 @@ public sealed class VelocityGaugeControl : FrameworkElement
         if (width <= 0 || height <= 0) return;
 
         double distance = SpeedScale.Fraction(Value) * width;
-        drawingContext.DrawRectangle(new SolidColorBrush(Color.FromRgb(37, 50, 74)), null, new Rect(0, 0, width, height));
+        drawingContext.DrawRectangle(TrackBrush, null, new Rect(0, 0, width, height));
         if (double.IsFinite(distance) && distance != 0)
         {
-            drawingContext.DrawRectangle(new SolidColorBrush(Color.FromRgb(80, 167, 255)), null,
+            drawingContext.DrawRectangle(FillBrush, null,
             new Rect(0, 0, distance, height));
         }
     }

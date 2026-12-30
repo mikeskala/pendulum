@@ -31,6 +31,7 @@ public sealed class PendulumPanelViewModel : ObservableObject
     private double _heightMillimeters;
     private double _horizontalSpeed;
     private double _verticalSpeed;
+    private int _stateVersion;
 
     public PendulumPanelViewModel(int number, DualPendulumModel model)
     {
@@ -53,9 +54,14 @@ public sealed class PendulumPanelViewModel : ObservableObject
         get => _secondArmEnabled;
         set
         {
-            if (Set(ref _secondArmEnabled, value)) Notify(nameof(Mode));
+            if (!Set(ref _secondArmEnabled, value)) return;
+            Notify(nameof(Mode));
+            Refresh(); // The height depends on the mode, and a stopped simulation does not refresh.
         }
     }
+
+    /// <summary>Changes on every refresh so the canvas knows to redraw.</summary>
+    public int StateVersion { get => _stateVersion; private set => Set(ref _stateVersion, value); }
 
     public PendulumMode Mode => SecondArmEnabled ? PendulumMode.FullDual : PendulumMode.UpperArmOnly;
 
@@ -71,25 +77,26 @@ public sealed class PendulumPanelViewModel : ObservableObject
         HeightMillimeters = kinematics.HeightMeters * 1000.0;
         HorizontalSpeed = kinematics.UpperBobHorizontalSpeedMps;
         VerticalSpeed = kinematics.UpperBobVerticalSpeedMps;
+        StateVersion = unchecked(_stateVersion + 1);
     }
 }
 
 public sealed class GaugeViewModel : ObservableObject
 {
     private double _value;
+    private bool _isOutOfRange;
 
     public double Value
     {
         get => _value;
         set
         {
-            Set(ref _value, value);
-            Notify(nameof(IsOutOfRange));
+            if (Set(ref _value, value)) IsOutOfRange = value > Maximum;
         }
     }
 
     public double Maximum => SpeedScale.MaximumMps;
-    public bool IsOutOfRange => _value > Maximum;
+    public bool IsOutOfRange { get => _isOutOfRange; private set => Set(ref _isOutOfRange, value); }
 }
 
 public sealed class MainViewModel : ObservableObject
@@ -189,10 +196,10 @@ public sealed class MainViewModel : ObservableObject
         FrameFps = 0;
     }
 
-    public void Advance(double elapsedSeconds)
+    public void Advance(double elapsedSeconds, bool refreshDisplay = true)
     {
         Engine.Advance(elapsedSeconds, _panels[0].Mode, _panels[1].Mode);
-        RefreshPanels();
+        if (refreshDisplay) RefreshPanels();
     }
 
     public void SelectPanel(int number)

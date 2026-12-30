@@ -23,8 +23,25 @@ public sealed class PendulumCanvasControl : FrameworkElement
         DependencyProperty.Register(nameof(ColorBySpeed), typeof(bool), typeof(PendulumCanvasControl),
             new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.AffectsRender));
 
+    // The model changes in place, so its version number is what tells the canvas to redraw.
+    public static readonly DependencyProperty StateVersionProperty =
+        DependencyProperty.Register(nameof(StateVersion), typeof(int), typeof(PendulumCanvasControl),
+            new FrameworkPropertyMetadata(0, FrameworkPropertyMetadataOptions.AffectsRender));
+
     private const double OneKilogramRadius = 15;
     private const double MinimumMassRadius = 3;
+
+    private static readonly Brush BackgroundBrush = SpeedScale.FrozenBrush(Color.FromRgb(10, 18, 32));
+    private static readonly Brush PivotBrush = SpeedScale.FrozenBrush(Color.FromRgb(235, 245, 255));
+    private static readonly Brush Mass1Brush = SpeedScale.FrozenBrush(Color.FromRgb(69, 156, 240));
+    private static readonly Brush Mass2Brush = SpeedScale.FrozenBrush(Color.FromRgb(255, 159, 67));
+    private static readonly Brush LegendTextBrush = SpeedScale.FrozenBrush(Color.FromRgb(169, 181, 199));
+    private static readonly Brush LegendBrush = CreateLegendBrush();
+    private static readonly Pen SelectionPen = CreatePen(Color.FromRgb(80, 170, 255), 3, PenLineCap.Flat);
+    private static readonly Pen ArmPen = CreatePen(Color.FromRgb(210, 225, 242), 5, PenLineCap.Round);
+
+    private FormattedText? _legendMinimum;
+    private FormattedText? _legendMaximum;
 
     public PendulumCanvasControl()
     {
@@ -55,15 +72,28 @@ public sealed class PendulumCanvasControl : FrameworkElement
         set => SetValue(ColorBySpeedProperty, value);
     }
 
+    public int StateVersion
+    {
+        get => (int)GetValue(StateVersionProperty);
+        set => SetValue(StateVersionProperty, value);
+    }
+
+    protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
+    {
+        _legendMinimum = null;
+        _legendMaximum = null;
+        base.OnDpiChanged(oldDpi, newDpi);
+        InvalidateVisual();
+    }
+
     protected override void OnRender(DrawingContext dc)
     {
         var rect = new Rect(0, 0, ActualWidth, ActualHeight);
-        dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(10, 18, 32)), null, rect);
+        dc.DrawRectangle(BackgroundBrush, null, rect);
 
         if (IsSelected)
         {
-            var border = new Pen(new SolidColorBrush(Color.FromRgb(80, 170, 255)), 3);
-            dc.DrawRectangle(null, border, new Rect(1.5, 1.5, Math.Max(0, ActualWidth - 3), Math.Max(0, ActualHeight - 3)));
+            dc.DrawRectangle(null, SelectionPen, new Rect(1.5, 1.5, Math.Max(0, ActualWidth - 3), Math.Max(0, ActualHeight - 3)));
         }
 
         if (Model == null || ActualWidth <= 20 || ActualHeight <= 20) return;
@@ -80,18 +110,31 @@ public sealed class PendulumCanvasControl : FrameworkElement
         double left = ActualWidth - margin - barWidth;
         double top = ActualHeight - margin - barHeight;
 
-        var gradient = new LinearGradientBrush(SpeedScale.ColorFor(0), SpeedScale.ColorFor(SpeedScale.MaximumMps), 0);
-        dc.DrawRectangle(gradient, null, new Rect(left, top, barWidth, barHeight));
+        dc.DrawRectangle(LegendBrush, null, new Rect(left, top, barWidth, barHeight));
 
-        var minimum = CreateLegendText("0");
-        var maximum = CreateLegendText($"{SpeedScale.MaximumMps:0}+ m/s");
+        var minimum = _legendMinimum ??= CreateLegendText("0");
+        var maximum = _legendMaximum ??= CreateLegendText($"{SpeedScale.MaximumMps:0}+ m/s");
         dc.DrawText(minimum, new Point(left, top - minimum.Height - 2));
         dc.DrawText(maximum, new Point(left + barWidth - maximum.Width, top - maximum.Height - 2));
     }
 
     private FormattedText CreateLegendText(string text)
         => new(text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface("Segoe UI"), 11,
-            new SolidColorBrush(Color.FromRgb(169, 181, 199)), VisualTreeHelper.GetDpi(this).PixelsPerDip);
+            LegendTextBrush, VisualTreeHelper.GetDpi(this).PixelsPerDip);
+
+    private static Brush CreateLegendBrush()
+    {
+        var brush = new LinearGradientBrush(SpeedScale.ColorFor(0), SpeedScale.ColorFor(SpeedScale.MaximumMps), 0);
+        brush.Freeze();
+        return brush;
+    }
+
+    private static Pen CreatePen(Color color, double thickness, PenLineCap cap)
+    {
+        var pen = new Pen(SpeedScale.FrozenBrush(color), thickness) { StartLineCap = cap, EndLineCap = cap };
+        pen.Freeze();
+        return pen;
+    }
 
     private void DrawPendulum(DrawingContext dc, DualPendulumModel model)
     {
@@ -113,17 +156,14 @@ public sealed class PendulumCanvasControl : FrameworkElement
         double mass1Radius = MassRadius(parameters.Mass1Kg, maximumRadius);
         double mass2Radius = MassRadius(parameters.Mass2Kg, maximumRadius);
 
-        var armBrush = new SolidColorBrush(Color.FromRgb(210, 225, 242));
-        var armPen = new Pen(armBrush, 5) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
+        dc.DrawEllipse(PivotBrush, null, new Point(pivotX, pivotY), 5, 5);
+        dc.DrawLine(ArmPen, new Point(pivotX, pivotY), new Point(x1, y1));
 
-        dc.DrawEllipse(new SolidColorBrush(Color.FromRgb(235, 245, 255)), null, new Point(pivotX, pivotY), 5, 5);
-        dc.DrawLine(armPen, new Point(pivotX, pivotY), new Point(x1, y1));
+        Brush? speedBrush = ColorBySpeed
+            ? SpeedScale.BrushFor(Math.Abs(kinematics.HorizontalSpeedMps) + Math.Abs(kinematics.VerticalSpeedMps))
+            : null;
 
-        Color mass1Color = ColorBySpeed
-            ? SpeedScale.ColorFor(Math.Abs(kinematics.HorizontalSpeedMps) + Math.Abs(kinematics.VerticalSpeedMps))
-            : Color.FromRgb(69, 156, 240);
-
-        dc.DrawEllipse(new SolidColorBrush(mass1Color), null, new Point(x1, y1), mass1Radius, mass1Radius);
+        dc.DrawEllipse(speedBrush ?? Mass1Brush, null, new Point(x1, y1), mass1Radius, mass1Radius);
 
         if (Mode == PendulumMode.UpperArmOnly)
         {
@@ -136,13 +176,8 @@ public sealed class PendulumCanvasControl : FrameworkElement
         x2 = x1 + l2Pixels * Math.Sin(state.Theta2Rad);
         y2 = y1 + l2Pixels * Math.Cos(state.Theta2Rad);
 
-        dc.DrawLine(armPen, new Point(x1, y1), new Point(x2, y2));
-
-        Color mass2Color = ColorBySpeed
-            ? SpeedScale.ColorFor(Math.Abs(kinematics.HorizontalSpeedMps) + Math.Abs(kinematics.VerticalSpeedMps))
-            : Color.FromRgb(255, 159, 67);
-
-        dc.DrawEllipse(new SolidColorBrush(mass2Color), null, new Point(x2, y2), mass2Radius, mass2Radius);
+        dc.DrawLine(ArmPen, new Point(x1, y1), new Point(x2, y2));
+        dc.DrawEllipse(speedBrush ?? Mass2Brush, null, new Point(x2, y2), mass2Radius, mass2Radius);
     }
 
     // Radius of a uniform solid ball grows with the cube root of its mass; limits keep it visible and inside the canvas.

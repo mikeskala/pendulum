@@ -42,7 +42,7 @@ public partial class NumericStepper : UserControl
     public static readonly RoutedEvent MessageChangedEvent = EventManager.RegisterRoutedEvent(
         nameof(MessageChanged), RoutingStrategy.Bubble, typeof(RoutedEventHandler), typeof(NumericStepper));
 
-    private static readonly Brush MessageBrush = CreateMessageBrush();
+    private static readonly Brush MessageBrush = SpeedScale.FrozenBrush(Color.FromRgb(255, 185, 107));
 
     public NumericStepper()
     {
@@ -69,13 +69,6 @@ public partial class NumericStepper : UserControl
 
     /// <summary>Explains why the last entry was changed or refused; empty when it was accepted.</summary>
     public string Message { get; private set; } = "";
-
-    private static Brush CreateMessageBrush()
-    {
-        var brush = new SolidColorBrush(Color.FromRgb(255, 185, 107));
-        brush.Freeze();
-        return brush;
-    }
 
     private static string Plain(double number) => number.ToString("0.###", CultureInfo.InvariantCulture);
 
