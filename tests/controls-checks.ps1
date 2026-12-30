@@ -340,7 +340,18 @@ try {
     foreach ($panel in $viewModel.Panels) { $panel.SecondArmEnabled = $true }
     $canvas = $window.FindName('Panel1Canvas')
     $firstRadii = Get-MassRadii $canvas
-    Assert-Near 'mass radii reflect default weights' ($firstRadii[1] / $firstRadii[0]) 0.4
+    Assert-Near 'one kilogram radius' $firstRadii[0] 15
+    Assert-Near 'mass radii reflect default weights' ($firstRadii[1] / $firstRadii[0]) ([Math]::Cbrt(0.4))
+    foreach ($canvasName in @('Panel1Canvas', 'Panel2Canvas')) {
+        Assert-Equal "$canvasName clips its drawing" $window.FindName($canvasName).ClipToBounds $true
+    }
+    $viewModel.Weight1Kg = 100
+    $viewModel.Weight2Kg = 0.001
+    $limitedRadii = Get-MassRadii $canvas
+    Assert-Near 'heavy mass radius is limited' $limitedRadii[0] ([Math]::Min($canvas.ActualWidth, $canvas.ActualHeight) * 0.2)
+    Assert-Near 'light mass stays visible' $limitedRadii[1] 3
+    $viewModel.Weight1Kg = 1
+    $viewModel.Weight2Kg = 0.4
 
     $viewModel.StartingAngleDegrees = 45
     $viewModel.Delta = 2
@@ -364,7 +375,7 @@ try {
     $selector.SelectedValue = 'Weight 2'
     $secondRadii = Get-MassRadii ($window.FindName('Panel2Canvas'))
     Assert-Near 'equal masses have equal radii across panels' $secondRadii[0] $firstRadii[0]
-    Assert-Near 'changed weight has proportional radius' ($secondRadii[1] / $secondRadii[0]) 2.4
+    Assert-Near 'changed weight has cube-root radius' ($secondRadii[1] / $secondRadii[0]) ([Math]::Cbrt(2.4))
 
     $selector.SelectedValue = 'Angle 1'
     $viewModel.Delta = -0.2

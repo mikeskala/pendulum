@@ -262,7 +262,8 @@ When color-by-speed is enabled:
 
 ## 11. Rendering
 - Draw a fixed pivot, arm segments, joints, and mass discs.
-- Draw both mass discs with radius proportional to weight using the same scale in each panel (15 pixels per kg).
+- Draw both mass discs with radius proportional to the cube root of weight using the same scale in each panel (15 pixels at 1 kg), limited to between 3 pixels and 20% of the smaller canvas dimension.
+- Clip all drawing to the canvas. Arms that swing far above the pivot can leave the visible area.
 - Scale millimeter lengths to fit the available canvas.
 - Preserve aspect ratio and avoid visual distortion after resize.
 - Recalculate scale when window or DPI changes.

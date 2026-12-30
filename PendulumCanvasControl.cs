@@ -22,6 +22,14 @@ public sealed class PendulumCanvasControl : FrameworkElement
         DependencyProperty.Register(nameof(ColorBySpeed), typeof(bool), typeof(PendulumCanvasControl),
             new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.AffectsRender));
 
+    private const double OneKilogramRadius = 15;
+    private const double MinimumMassRadius = 3;
+
+    public PendulumCanvasControl()
+    {
+        ClipToBounds = true;
+    }
+
     public DualPendulumModel? Model
     {
         get => (DualPendulumModel?)GetValue(ModelProperty);
@@ -73,9 +81,9 @@ public sealed class PendulumCanvasControl : FrameworkElement
         double x1 = pivotX + l1Pixels * Math.Sin(state.Theta1Rad);
         double y1 = pivotY + l1Pixels * Math.Cos(state.Theta1Rad);
 
-        const double radiusScale = 15;
-        double mass1Radius = parameters.Mass1Kg * radiusScale;
-        double mass2Radius = parameters.Mass2Kg * radiusScale;
+        double maximumRadius = Math.Max(MinimumMassRadius, Math.Min(ActualWidth, ActualHeight) * 0.2);
+        double mass1Radius = MassRadius(parameters.Mass1Kg, maximumRadius);
+        double mass2Radius = MassRadius(parameters.Mass2Kg, maximumRadius);
 
         var armBrush = new SolidColorBrush(Color.FromRgb(210, 225, 242));
         var armPen = new Pen(armBrush, 5) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
@@ -108,6 +116,10 @@ public sealed class PendulumCanvasControl : FrameworkElement
 
         dc.DrawEllipse(new SolidColorBrush(mass2Color), null, new Point(x2, y2), mass2Radius, mass2Radius);
     }
+
+    // Radius of a uniform solid ball grows with the cube root of its mass; limits keep it visible and inside the canvas.
+    private static double MassRadius(double massKg, double maximumRadius)
+        => Math.Clamp(OneKilogramRadius * Math.Cbrt(massKg), MinimumMassRadius, maximumRadius);
 
     private static Color SpeedColor(double speed)
     {
