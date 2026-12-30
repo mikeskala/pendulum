@@ -97,34 +97,25 @@ public sealed class DualPendulumModel
 
     private void StepUpperArm(double dt)
     {
-        const double g = 9.81;
-        double momentArm = _parameters.Length1Meters;
-        double mass = Math.Max(_parameters.Mass1Kg, 0.001);
-        double inertia = mass * momentArm * momentArm;
-        double torque = -mass * g * momentArm * Math.Sin(_state.Theta1Rad);
-        double omega = _state.Omega1RadS + torque / inertia * dt;
-        double theta = _state.Theta1Rad + omega * dt;
-
-        _state.Omega1RadS = omega;
-        _state.Theta1Rad = theta;
+        _state = Rk4(_state, dt, PendulumMode.UpperArmOnly);
         _state.Omega2RadS = 0;
-        _state.Theta2Rad = theta;
+        _state.Theta2Rad = _state.Theta1Rad;
     }
 
     private void StepFullDual(double dt)
     {
-        _state = Rk4(_state, dt);
+        _state = Rk4(_state, dt, PendulumMode.FullDual);
     }
 
-    private PendulumState Rk4(PendulumState initial, double dt)
+    private PendulumState Rk4(PendulumState initial, double dt, PendulumMode mode)
     {
-        var k1 = Derivatives(initial);
+        var k1 = Derivatives(initial, mode);
         var s2 = Add(initial, k1, dt * 0.5);
-        var k2 = Derivatives(s2);
+        var k2 = Derivatives(s2, mode);
         var s3 = Add(initial, k2, dt * 0.5);
-        var k3 = Derivatives(s3);
+        var k3 = Derivatives(s3, mode);
         var s4 = Add(initial, k3, dt);
-        var k4 = Derivatives(s4);
+        var k4 = Derivatives(s4, mode);
 
         initial.Theta1Rad += dt / 6.0 * (k1.D1 + 2 * k2.D1 + 2 * k3.D1 + k4.D1);
         initial.Theta2Rad += dt / 6.0 * (k1.D2 + 2 * k2.D2 + 2 * k3.D2 + k4.D2);
@@ -133,10 +124,14 @@ public sealed class DualPendulumModel
         return initial;
     }
 
-    private PendulumDerivative Derivatives(PendulumState s)
+    private PendulumDerivative Derivatives(PendulumState s, PendulumMode mode)
     {
         const double g = 9.81;
         double l1 = _parameters.Length1Meters;
+
+        if (mode == PendulumMode.UpperArmOnly)
+            return new PendulumDerivative(s.Omega1RadS, 0, -g / l1 * Math.Sin(s.Theta1Rad), 0);
+
         double l2 = _parameters.Length2Meters;
         double m1 = _parameters.Mass1Kg;
         double m2 = _parameters.Mass2Kg;

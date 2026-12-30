@@ -72,6 +72,15 @@ public static class PhysicsChecks
         AssertNear("single-arm height derivative", (singleAfter.HeightMeters - singleBefore.HeightMeters) / tinyStep,
             singleBefore.VerticalSpeedMps, 1e-5);
 
+        double SingleEnergy() => 0.5 * System.Math.Pow(parameters.Length1Meters * single.State.Omega1RadS, 2)
+            - 9.81 * parameters.Length1Meters * System.Math.Cos(single.State.Theta1Rad);
+        double singleInitialEnergy = SingleEnergy();
+        for (int step = 0; step < 2400; step++)
+        {
+            single.Step(1.0 / 240.0, Pendulum.App.PendulumMode.UpperArmOnly);
+            AssertNear("single-arm energy conservation", SingleEnergy(), singleInitialEnergy, 1e-5);
+        }
+
         foreach (Pendulum.App.PendulumMode mode in System.Enum.GetValues(typeof(Pendulum.App.PendulumMode)))
         {
             var undampedParameters = new Pendulum.App.PendulumParameters
