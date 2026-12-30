@@ -53,6 +53,10 @@ function Send-Enter($Field) {
     $Field.RaiseEvent($keyEvent)
 }
 
+function Send-Click($Button) {
+    $Button.RaiseEvent([System.Windows.RoutedEventArgs]::new([System.Windows.Controls.Primitives.ButtonBase]::ClickEvent))
+}
+
 function Assert-GaugeMatchesPanel($Window, $ViewModel) {
     $panel = $ViewModel.SelectedPanel
     $state = $panel.Model.State
@@ -108,11 +112,11 @@ try {
     $viewModel.GaugesVisible = $true
     $window.UpdateLayout()
     Assert-Equal 'gauges can be enabled' $window.FindName('HorizontalVelocityGauge').IsVisible $true
-    Assert-Equal 'default selection' $selector.SelectedValue 'Angle 1'
-    Assert-Equal 'default starting angle' $viewModel.StartingAngleDegrees 80
-    Assert-Equal 'default lower length' $viewModel.Length2Millimeters 300
-    Assert-Equal 'default lower weight' $viewModel.Weight2Kg 0.4
-    Assert-Equal 'default delta' $viewModel.Delta 0
+    Assert-Equal 'default selection' $selector.SelectedValue 'Angle1'
+    Assert-Equal 'default starting angle' $viewModel.Settings.StartingAngleDegrees 80
+    Assert-Equal 'default lower length' $viewModel.Settings.Length2Millimeters 300
+    Assert-Equal 'default lower weight' $viewModel.Settings.Weight2Kg 0.4
+    Assert-Equal 'default delta' $viewModel.Settings.Delta 0
     Assert-Equal 'panel 2 hidden by default' $viewModel.Panel2Visible $false
     Assert-Equal 'panel 2 initially collapsed' $window.FindName('Panel2Canvas').IsVisible $false
     if ($window.FindName('Panel1Canvas').ActualWidth -lt $window.FindName('TopPanelsGrid').ActualWidth * 0.9) { throw 'Panel 1 must fill the top when panel 2 is hidden' }
@@ -179,8 +183,8 @@ try {
     if ($frameClock.GetValue($window) -le $clockAfterFrame) { throw 'A new rendering frame must be processed' }
 
     $timing = [Pendulum.App.MainViewModel]::new()
-    $timing.SimulationSpeed = 4
-    $timing.StartCommand.Execute($null)
+    $timing.Settings.SimulationSpeed = 4
+    $timing.Start()
     for ($frame = 0; $frame -lt 300; $frame++) { $timing.Advance(1 / 30) }
     $fastElapsed = $timing.Panels[0].Model.State.ElapsedSeconds
     if ([Math]::Abs($fastElapsed - 40) -gt 0.01) { throw "4x playback at 30 FPS: expected 40 s, got $fastElapsed" }
@@ -188,7 +192,7 @@ try {
     if ($timing.Engine.AccumulatedSeconds -ge 1 / 240) { throw 'A stalled frame must not leave a backlog' }
     $stalledElapsed = $timing.Panels[0].Model.State.ElapsedSeconds
     if ($stalledElapsed - $fastElapsed -gt 0.26) { throw 'A stalled frame must be capped' }
-    $timing.SimulationSpeed = 0.1
+    $timing.Settings.SimulationSpeed = 0.1
     for ($frame = 0; $frame -lt 30; $frame++) { $timing.Advance(1 / 30) }
     if ([Math]::Abs($timing.Panels[0].Model.State.ElapsedSeconds - $stalledElapsed - 0.1) -gt 0.01) { throw 'A lower time scale must apply immediately' }
 
@@ -236,7 +240,7 @@ try {
     Assert-GaugeMatchesPanel $window $viewModel
     Assert-Equal 'negative horizontal overflow warning' $window.FindName('HorizontalRangeWarning').Visibility ([System.Windows.Visibility]::Visible)
     Assert-Equal 'negative vertical overflow warning' $window.FindName('VerticalRangeWarning').Visibility ([System.Windows.Visibility]::Visible)
-    $viewModel.StartingAngleDegrees = 50
+    $viewModel.Settings.StartingAngleDegrees = 50
     Assert-GaugeMatchesPanel $window $viewModel
     if ($viewModel.HorizontalGauge.Value -eq 0) { throw 'Parameter change must preserve the current velocity' }
     $viewModel.ResetCommand.Execute($null)
@@ -244,15 +248,15 @@ try {
     Assert-Equal 'horizontal warning clears on reset' $window.FindName('HorizontalRangeWarning').Visibility ([System.Windows.Visibility]::Collapsed)
     Assert-Equal 'vertical warning clears on reset' $window.FindName('VerticalRangeWarning').Visibility ([System.Windows.Visibility]::Collapsed)
     $viewModel.SelectPanel(1)
-    $viewModel.StartingAngleDegrees = 80
+    $viewModel.Settings.StartingAngleDegrees = 80
     if ($null -eq $window.Icon -or $window.Icon.Width -le 0) { throw 'Application window icon is missing' }
     if ($selector.ActualWidth -gt 140 -or $selector.ActualWidth -lt 100) { throw 'Delta selector width is incorrect' }
 
     $fields = @{}
     foreach ($child in (Get-VisualChildren $window)) {
-        if ($child -is [System.Windows.Controls.TextBox]) {
-            $binding = $child.GetBindingExpression([System.Windows.Controls.TextBox]::TextProperty)
-            if ($null -ne $binding) { $fields[$binding.ParentBinding.Path.Path] = $child }
+        if ($child -is [Pendulum.App.NumericStepper]) {
+            $binding = $child.GetBindingExpression([Pendulum.App.NumericStepper]::ValueProperty)
+            $fields[$binding.ParentBinding.Path.Path.Replace('Settings.', '')] = $child.FindName('ValueBox')
         }
     }
     foreach ($pair in @(@('Length1Millimeters', 'Length2Millimeters'), @('Weight1Kg', 'Weight2Kg'))) {
@@ -280,7 +284,7 @@ try {
             Assert-Near "aligned $name" ($field.TranslatePoint([System.Windows.Point]::new(0, 0), $window).X) $expectedX
             if ($field.ActualWidth -lt 70 -or $field.ActualHeight -lt 20) { throw "$name is too small at minimum window size" }
             $stepper = @($field.Parent.Children | Where-Object { $_ -is [System.Windows.Controls.StackPanel] -and [System.Windows.Controls.Grid]::GetColumn($_) -eq 2 })[0]
-            $icon = $stepper.Children[0]
+            $icon = $stepper.Children[0].Content
             $iconSlot = [System.Windows.Controls.Primitives.LayoutInformation]::GetLayoutSlot($icon)
             if ($iconSlot.Width -lt 32) { throw "$name icon slot is too small" }
             if ($null -ne $icon.ToolTip) { throw "$name icon must not have a tooltip" }
@@ -292,7 +296,7 @@ try {
             $iconLeft = $stepper.TranslatePoint([System.Windows.Point]::new($iconSlot.X, 0), $window).X
             Assert-Near "$name icon follows textbox" $iconLeft $fieldRight
             if ($stepper.ActualWidth + 0.1 -lt $stepper.DesiredSize.Width) { throw "$name stepper is clipped" }
-            foreach ($label in @($field.Parent.Children | Where-Object { $_ -is [System.Windows.Controls.TextBlock] })) {
+            foreach ($label in $field.Parent.Children[0].Children) {
                 if ($label.ActualWidth + $label.Margin.Left + $label.Margin.Right + 0.1 -lt $label.DesiredSize.Width) { throw "$name label is clipped" }
             }
         }
@@ -302,35 +306,35 @@ try {
     }
     if ($window.FindName('Panel4Controls').ActualWidth -gt $window.FindName('Panel4Border').ActualWidth - 20) { throw 'Panel 4 controls exceed the available panel width' }
 
-    $viewModel.Friction = 100
-    Assert-Near 'friction upper bound' $viewModel.Friction 20
+    $viewModel.Settings.Friction = 100
+    Assert-Near 'friction upper bound' $viewModel.Settings.Friction 20
     Assert-Near 'model receives bounded friction' $viewModel.Panels[0].Model.Parameters.Friction 20
-    $viewModel.Friction = -1
-    Assert-Near 'friction lower bound' $viewModel.Friction 0
-    $viewModel.Friction = [double]::NaN
-    Assert-Near 'non-finite friction is ignored' $viewModel.Friction 0
-    $viewModel.Friction = [double]::PositiveInfinity
-    Assert-Near 'infinite friction is ignored' $viewModel.Friction 0
+    $viewModel.Settings.Friction = -1
+    Assert-Near 'friction lower bound' $viewModel.Settings.Friction 0
+    $viewModel.Settings.Friction = [double]::NaN
+    Assert-Near 'non-finite friction is ignored' $viewModel.Settings.Friction 0
+    $viewModel.Settings.Friction = [double]::PositiveInfinity
+    Assert-Near 'infinite friction is ignored' $viewModel.Settings.Friction 0
     [void]$fields['Friction'].Focus()
     $fields['Friction'].Text = '100'
-    Assert-Near 'friction is not applied while typing' $viewModel.Friction 0
+    Assert-Near 'friction is not applied while typing' $viewModel.Settings.Friction 0
     [void]$fields['Delta'].Focus()
     $window.UpdateLayout()
-    Assert-Near 'entered friction is bounded' $viewModel.Friction 20
+    Assert-Near 'entered friction is bounded' $viewModel.Settings.Friction 20
     Assert-Equal 'friction field shows applied bound' $fields['Friction'].Text '20.000'
-    $viewModel.Friction = 0
+    $viewModel.Settings.Friction = 0
 
     foreach ($name in @('Length1Millimeters', 'Length2Millimeters', 'Weight1Kg', 'Weight2Kg', 'StartingAngleDegrees', 'SimulationSpeed', 'Delta', 'Friction')) {
-        $originalValue = $viewModel.$name
+        $originalValue = $viewModel.Settings.$name
         $originalText = $fields[$name].Text
         foreach ($invalid in @([double]::NaN, [double]::PositiveInfinity, [double]::NegativeInfinity)) {
-            $viewModel.$name = $invalid
-            Assert-Equal "$name rejects $invalid" $viewModel.$name $originalValue
+            $viewModel.Settings.$name = $invalid
+            Assert-Equal "$name rejects $invalid" $viewModel.Settings.$name $originalValue
         }
         [void]$fields[$name].Focus()
         $fields[$name].Text = 'NaN'
         Send-Enter $fields[$name]
-        Assert-Equal "$name rejects typed NaN" $viewModel.$name $originalValue
+        Assert-Equal "$name rejects typed NaN" $viewModel.Settings.$name $originalValue
         Assert-Equal "$name field recovers from typed NaN" $fields[$name].Text $originalText
     }
 
@@ -341,18 +345,18 @@ try {
     foreach ($character in '1', '5', '0', '0') {
         $lengthField.CaretIndex = $lengthField.Text.Length
         $lengthField.SelectedText = $character
-        Assert-Near 'length is not applied while typing' $viewModel.Length1Millimeters 500
+        Assert-Near 'length is not applied while typing' $viewModel.Settings.Length1Millimeters 500
     }
     Assert-Equal 'typed text is not rewritten' $lengthField.Text '1500'
     Send-Enter $lengthField
-    Assert-Near 'Enter applies typed length' $viewModel.Length1Millimeters 1500
+    Assert-Near 'Enter applies typed length' $viewModel.Settings.Length1Millimeters 1500
     $lengthField.Text = '5000'
     Send-Enter $lengthField
-    Assert-Near 'Enter clamps typed length' $viewModel.Length1Millimeters 2000
+    Assert-Near 'Enter clamps typed length' $viewModel.Settings.Length1Millimeters 2000
     $lengthField.Text = '6000'
     Send-Enter $lengthField
     Assert-Equal 'field shows bound when the value is unchanged' $lengthField.Text '2000.0'
-    $viewModel.Length1Millimeters = 500
+    $viewModel.Settings.Length1Millimeters = 500
 
     foreach ($panel in $viewModel.Panels) { $panel.SecondArmEnabled = $true }
     $canvas = $window.FindName('Panel1Canvas')
@@ -362,71 +366,71 @@ try {
     foreach ($canvasName in @('Panel1Canvas', 'Panel2Canvas')) {
         Assert-Equal "$canvasName clips its drawing" $window.FindName($canvasName).ClipToBounds $true
     }
-    $viewModel.Weight1Kg = 100
-    $viewModel.Weight2Kg = 0.001
+    $viewModel.Settings.Weight1Kg = 100
+    $viewModel.Settings.Weight2Kg = 0.001
     $limitedRadii = Get-MassRadii $canvas
     Assert-Near 'heavy mass radius is limited' $limitedRadii[0] ([Math]::Min($canvas.ActualWidth, $canvas.ActualHeight) * 0.2)
     Assert-Near 'light mass stays visible' $limitedRadii[1] 3
-    $viewModel.Weight1Kg = 1
-    $viewModel.Weight2Kg = 0.4
+    $viewModel.Settings.Weight1Kg = 1
+    $viewModel.Settings.Weight2Kg = 0.4
 
-    $viewModel.StartingAngleDegrees = 45
-    $viewModel.Delta = 2
-    foreach ($choice in @('Length 1', 'Length 2', 'Weight 1', 'Weight 2', 'Angle 1')) {
-        $selector.SelectedValue = $choice
-        Assert-Equal 'selection updates view model' $viewModel.DeltaSelector $choice
+    $viewModel.Settings.StartingAngleDegrees = 45
+    $viewModel.Settings.Delta = 2
+    foreach ($choice in @('Length1', 'Length2', 'Weight1', 'Weight2', 'Angle1')) {
+        $selector.SelectedValue = [Pendulum.App.DeltaParameter]$choice
+        Assert-Equal 'selection updates view model' $viewModel.Settings.DeltaSelector $choice
         $unit = if ($choice -like 'Length*') { 'mm' } elseif ($choice -like 'Weight*') { 'kg' } else { '°' }
-        Assert-Equal 'delta unit follows selection' $window.FindName('DeltaLabel').Text "Delta $unit"
+        Assert-Equal 'delta unit follows selection' $window.FindName('DeltaField').Label "Delta $unit"
         $first = $viewModel.Panels[0].Model.Parameters
         $second = $viewModel.Panels[1].Model.Parameters
         Assert-Equal 'panel 1 upper angle' $first.Angle1Degrees 45
         Assert-Equal 'panel 1 lower angle' $first.Angle2Degrees 45
-        Assert-Equal 'panel 2 upper angle' $second.Angle1Degrees $(if ($choice -eq 'Angle 1') { 47 } else { 45 })
+        Assert-Equal 'panel 2 upper angle' $second.Angle1Degrees $(if ($choice -eq 'Angle1') { 47 } else { 45 })
         Assert-Equal 'panel 2 lower angle' $second.Angle2Degrees 45
-        Assert-Equal 'panel 2 upper length' $second.Length1Meters $(if ($choice -eq 'Length 1') { 0.502 } else { 0.5 })
-        Assert-Near 'panel 2 lower length' $second.Length2Meters $(if ($choice -eq 'Length 2') { 0.302 } else { 0.3 })
-        Assert-Equal 'panel 2 upper weight' $second.Mass1Kg $(if ($choice -eq 'Weight 1') { 3 } else { 1 })
-        Assert-Near 'panel 2 lower weight' $second.Mass2Kg $(if ($choice -eq 'Weight 2') { 2.4 } else { 0.4 })
+        Assert-Equal 'panel 2 upper length' $second.Length1Meters $(if ($choice -eq 'Length1') { 0.502 } else { 0.5 })
+        Assert-Near 'panel 2 lower length' $second.Length2Meters $(if ($choice -eq 'Length2') { 0.302 } else { 0.3 })
+        Assert-Equal 'panel 2 upper weight' $second.Mass1Kg $(if ($choice -eq 'Weight1') { 3 } else { 1 })
+        Assert-Near 'panel 2 lower weight' $second.Mass2Kg $(if ($choice -eq 'Weight2') { 2.4 } else { 0.4 })
     }
 
-    $selector.SelectedValue = 'Weight 2'
+    $selector.SelectedValue = [Pendulum.App.DeltaParameter]'Weight2'
     $secondRadii = Get-MassRadii ($window.FindName('Panel2Canvas'))
     Assert-Near 'equal masses have equal radii across panels' $secondRadii[0] $firstRadii[0]
     Assert-Near 'changed weight has cube-root radius' ($secondRadii[1] / $secondRadii[0]) ([Math]::Cbrt(2.4))
 
-    $selector.SelectedValue = 'Angle 1'
-    $viewModel.Delta = -0.2
-    Assert-Near 'negative delta is retained' $viewModel.Delta -0.2
+    $selector.SelectedValue = [Pendulum.App.DeltaParameter]'Angle1'
+    $viewModel.Settings.Delta = -0.2
+    Assert-Near 'negative delta is retained' $viewModel.Settings.Delta -0.2
     Assert-Near 'negative angle delta' $viewModel.Panels[1].Model.Parameters.Angle1Degrees 44.8
-    $selector.SelectedValue = 'Weight 2'
+    $selector.SelectedValue = [Pendulum.App.DeltaParameter]'Weight2'
     Assert-Near 'negative weight delta' $viewModel.Panels[1].Model.Parameters.Mass2Kg 0.2
     Assert-Near 'panel 1 weight unchanged' $viewModel.Panels[0].Model.Parameters.Mass2Kg 0.4
-    $viewModel.Delta = -10
+    $viewModel.Settings.Delta = -10
     Assert-Near 'minimum weight' $viewModel.Panels[1].Model.Parameters.Mass2Kg 0.001
-    $selector.SelectedValue = 'Length 2'
-    $viewModel.Delta = -400
+    $selector.SelectedValue = [Pendulum.App.DeltaParameter]'Length2'
+    $viewModel.Settings.Delta = -400
     Assert-Near 'minimum length' $viewModel.Panels[1].Model.Parameters.Length2Meters 0.01
-    $viewModel.Delta = 0
+    $viewModel.Settings.Delta = 0
     $deltaStepper = @($fields['Delta'].Parent.Children | Where-Object { $_ -is [System.Windows.Controls.StackPanel] -and [System.Windows.Controls.Grid]::GetColumn($_) -eq 2 })[0]
-    $deltaStepper.Children[1].Command.Execute($deltaStepper.Children[1].CommandParameter)
-    Assert-Near 'negative delta stepper' $viewModel.Delta -0.001
-    $deltaStepper.Children[2].Command.Execute($deltaStepper.Children[2].CommandParameter)
-    Assert-Near 'positive delta stepper' $viewModel.Delta 0
+    Send-Click $deltaStepper.Children[1]
+    Assert-Near 'negative delta stepper' $viewModel.Settings.Delta -0.001
+    Send-Click $deltaStepper.Children[2]
+    Assert-Near 'positive delta stepper' $viewModel.Settings.Delta 0
     $fields['Delta'].Text = '0.00001'
     Send-Enter $fields['Delta']
-    Assert-Near 'small delta is editable' $viewModel.Delta 0.00001
+    Assert-Near 'small delta is editable' $viewModel.Settings.Delta 0.00001
     Assert-Equal 'small delta is displayed' $fields['Delta'].Text '0.00001'
 
-    $viewModel.StartCommand.Execute($null)
+    $viewModel.Start()
     $viewModel.Advance(0.05)
     $firstStateBefore = $viewModel.Panels[0].Model.State
     $secondStateBefore = $viewModel.Panels[1].Model.State
-    $viewModel.Length1Millimeters = 510
-    $viewModel.Weight1Kg = 1.1
-    $viewModel.Friction = 0.02
-    $viewModel.StartingAngleDegrees = 45
-    $viewModel.DeltaSelector = 'Weight 1'
-    $viewModel.Delta = 0.00001
+    $viewModel.Settings.Length1Millimeters = 510
+    $viewModel.Settings.Weight1Kg = 1.1
+    $viewModel.Settings.Friction = 0.02
+    $viewModel.Settings.StartingAngleDegrees = 45
+    $viewModel.Settings.DeltaSelector = 'Weight1'
+    $viewModel.Settings.Delta = 0.00001
     Assert-Near 'new length applies without resetting' $viewModel.Panels[0].Model.Parameters.Length1Meters 0.51
     Assert-Near 'small delta applies to selected parameter' $viewModel.Panels[1].Model.Parameters.Mass1Kg 1.10001
     foreach ($index in @(0, 1)) {
@@ -439,18 +443,18 @@ try {
     Assert-Equal 'parameter changes keep simulation running' $viewModel.Engine.IsRunning $true
     $viewModel.Advance(0.05)
     if ($viewModel.Panels[0].Model.State.ElapsedSeconds -le $firstStateBefore.ElapsedSeconds) { throw 'Simulation must continue after parameter changes' }
-    $viewModel.StopCommand.Execute($null)
+    $viewModel.Stop()
     $pausedElapsed = $viewModel.Panels[0].Model.State.ElapsedSeconds
-    $viewModel.Length2Millimeters = 310
+    $viewModel.Settings.Length2Millimeters = 310
     Assert-Near 'paused parameter change preserves elapsed time' $viewModel.Panels[0].Model.State.ElapsedSeconds $pausedElapsed
     $viewModel.ResetCommand.Execute($null)
     Assert-Near 'reset clears elapsed time after parameter changes' $viewModel.Panels[0].Model.State.ElapsedSeconds 0
     Assert-Near 'reset uses updated starting angle' $viewModel.Panels[0].Model.State.Theta1Rad (45 * [Math]::PI / 180)
 
-    $viewModel.StepCommand.Execute('StartingAngle:1')
-    Assert-Equal 'starting angle stepper' $viewModel.StartingAngleDegrees 46
-    $viewModel.DeltaSelector = 'Weight 1'
-    Assert-Equal 'view model updates selection' $selector.SelectedValue 'Weight 1'
+    Send-Click $window.FindName('StartingAngleField').FindName('IncreaseButton')
+    Assert-Equal 'starting angle stepper' $viewModel.Settings.StartingAngleDegrees 46
+    $viewModel.Settings.DeltaSelector = 'Weight1'
+    Assert-Equal 'view model updates selection' $selector.SelectedValue 'Weight1'
     $selector.IsDropDownOpen = $true
     $window.UpdateLayout()
     Assert-Equal 'dropdown opens' $selector.IsDropDownOpen $true

@@ -1,7 +1,6 @@
 ﻿using System;
 using System.Diagnostics;
 using System.Windows;
-using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 
@@ -56,18 +55,9 @@ public partial class MainWindow : Window
         }
     }
 
-    private void CommitFieldOnEnter(object sender, KeyEventArgs e)
-    {
-        if (e.Key != Key.Enter || e.OriginalSource is not TextBox field) return;
-
-        field.GetBindingExpression(TextBox.TextProperty)?.UpdateSource();
-        field.SelectAll();
-        e.Handled = true;
-    }
-
-    private void SelectPanel1(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    private void SelectPanel1(object sender, MouseButtonEventArgs e)
         => _viewModel.SelectPanel(1);
 
-    private void SelectPanel2(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    private void SelectPanel2(object sender, MouseButtonEventArgs e)
         => _viewModel.SelectPanel(2);
 }

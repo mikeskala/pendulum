@@ -5,9 +5,9 @@ namespace Pendulum.App;
 
 public sealed class RelayCommand : ICommand
 {
-    private readonly Action<object?> _execute;
+    private readonly Action _execute;
 
-    public RelayCommand(Action<object?> execute)
+    public RelayCommand(Action execute)
     {
         _execute = execute;
     }
@@ -21,5 +21,5 @@ public sealed class RelayCommand : ICommand
 
     public bool CanExecute(object? parameter) => true;
 
-    public void Execute(object? parameter) => _execute(parameter);
+    public void Execute(object? parameter) => _execute();
 }

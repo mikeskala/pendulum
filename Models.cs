@@ -41,10 +41,14 @@ public sealed record Kinematics(
     double Angle1Degrees,
     double HeightMeters,
     double HorizontalSpeedMps,
-    double VerticalSpeedMps);
+    double VerticalSpeedMps,
+    double UpperBobHorizontalSpeedMps,
+    double UpperBobVerticalSpeedMps);
 
 public sealed class DualPendulumModel
 {
+    private const double Gravity = 9.81;
+
     private PendulumParameters _parameters;
     private PendulumState _state;
 
@@ -123,7 +127,7 @@ public sealed class DualPendulumModel
 
     private PendulumDerivative Derivatives(PendulumState s, PendulumMode mode)
     {
-        const double g = 9.81;
+        const double g = Gravity;
         double l1 = _parameters.Length1Meters;
 
         if (mode == PendulumMode.UpperArmOnly)
@@ -173,22 +177,20 @@ public sealed class DualPendulumModel
         double theta1 = _state.Theta1Rad;
         double theta2 = mode == PendulumMode.UpperArmOnly ? theta1 : _state.Theta2Rad;
 
-        double x1 = l1 * Math.Sin(theta1);
         double y1 = l1 * Math.Cos(theta1);
-        double x2 = x1 + l2 * Math.Sin(theta2);
         double y2 = y1 + l2 * Math.Cos(theta2);
+        double vx1 = l1 * Math.Cos(theta1) * _state.Omega1RadS;
+        double vy1 = -l1 * Math.Sin(theta1) * _state.Omega1RadS;
 
-        double xCom;
         double yCom;
         double vxCom;
         double vyCom;
 
         if (mode == PendulumMode.UpperArmOnly)
         {
-            xCom = x1;
             yCom = y1;
-            vxCom = l1 * Math.Cos(theta1) * _state.Omega1RadS;
-            vyCom = -l1 * Math.Sin(theta1) * _state.Omega1RadS;
+            vxCom = vx1;
+            vyCom = vy1;
         }
         else
         {
@@ -196,11 +198,8 @@ public sealed class DualPendulumModel
             double m2 = _parameters.Mass2Kg;
             double total = m1 + m2;
 
-            xCom = (m1 * x1 + m2 * x2) / total;
             yCom = (m1 * y1 + m2 * y2) / total;
 
-            double vx1 = l1 * Math.Cos(theta1) * _state.Omega1RadS;
-            double vy1 = -l1 * Math.Sin(theta1) * _state.Omega1RadS;
             double vx2 = vx1 + l2 * Math.Cos(theta2) * _state.Omega2RadS;
             double vy2 = vy1 - l2 * Math.Sin(theta2) * _state.Omega2RadS;
 
@@ -212,7 +211,9 @@ public sealed class DualPendulumModel
             theta1 * 180.0 / Math.PI,
             -yCom,
             vxCom,
-            -vyCom);
+            -vyCom,
+            vx1,
+            -vy1);
     }
 
     private readonly record struct PendulumDerivative(

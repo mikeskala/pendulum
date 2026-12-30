@@ -28,7 +28,7 @@ Build a WPF / .NET 8 desktop application that simulates linked dual pendulums in
 - Use observable properties and `ICommand` implementations for binding.
 - Support DPI scaling and resize events.
 
-Current layout: one root-level `Pendulum.App.csproj` WPF project, with view models, simulation, and rendering in root-level source files. Regression checks live in `tests/physics-checks.ps1` and `tests/controls-checks.ps1`.
+Current layout: one root-level `Pendulum.App.csproj` WPF project, with view models, simulation, and rendering in root-level source files. `SimulationSettings` owns the editable inputs, their limits, and conversion to model parameters; `NumericStepper` is the shared number field; `SpeedScale` holds the range and colors shared by gauges and speed coloring. Regression checks live in `tests/physics-checks.ps1` and `tests/controls-checks.ps1`.
 
 ## 4. Physics Design
 

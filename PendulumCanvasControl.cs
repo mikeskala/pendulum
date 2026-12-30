@@ -92,7 +92,7 @@ public sealed class PendulumCanvasControl : FrameworkElement
         dc.DrawLine(armPen, new Point(pivotX, pivotY), new Point(x1, y1));
 
         Color mass1Color = ColorBySpeed
-            ? SpeedColor(Math.Abs(kinematics.HorizontalSpeedMps) + Math.Abs(kinematics.VerticalSpeedMps))
+            ? SpeedScale.ColorFor(Math.Abs(kinematics.HorizontalSpeedMps) + Math.Abs(kinematics.VerticalSpeedMps))
             : Color.FromRgb(69, 156, 240);
 
         dc.DrawEllipse(new SolidColorBrush(mass1Color), null, new Point(x1, y1), mass1Radius, mass1Radius);
@@ -111,7 +111,7 @@ public sealed class PendulumCanvasControl : FrameworkElement
         dc.DrawLine(armPen, new Point(x1, y1), new Point(x2, y2));
 
         Color mass2Color = ColorBySpeed
-            ? SpeedColor(Math.Abs(kinematics.HorizontalSpeedMps) + Math.Abs(kinematics.VerticalSpeedMps))
+            ? SpeedScale.ColorFor(Math.Abs(kinematics.HorizontalSpeedMps) + Math.Abs(kinematics.VerticalSpeedMps))
             : Color.FromRgb(255, 159, 67);
 
         dc.DrawEllipse(new SolidColorBrush(mass2Color), null, new Point(x2, y2), mass2Radius, mass2Radius);
@@ -120,13 +120,4 @@ public sealed class PendulumCanvasControl : FrameworkElement
     // Radius of a uniform solid ball grows with the cube root of its mass; limits keep it visible and inside the canvas.
     private static double MassRadius(double massKg, double maximumRadius)
         => Math.Clamp(OneKilogramRadius * Math.Cbrt(massKg), MinimumMassRadius, maximumRadius);
-
-    private static Color SpeedColor(double speed)
-    {
-        double t = Math.Clamp(speed / 5.0, 0, 1);
-        byte r = (byte)(47 + t * 208);
-        byte g = (byte)(220 - t * 160);
-        byte b = (byte)(220 - t * 190);
-        return Color.FromRgb(r, g, b);
-    }
 }
