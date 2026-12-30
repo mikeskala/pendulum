@@ -53,6 +53,23 @@ function Send-Enter($Field) {
     $Field.RaiseEvent($keyEvent)
 }
 
+function Send-Arrow($Field, $Key) {
+    $source = [System.Windows.PresentationSource]::FromVisual($Field)
+    $keyEvent = [System.Windows.Input.KeyEventArgs]::new([System.Windows.Input.Keyboard]::PrimaryDevice, $source, 0, [System.Windows.Input.Key]$Key)
+    $keyEvent.RoutedEvent = [System.Windows.Input.Keyboard]::PreviewKeyDownEvent
+    $Field.RaiseEvent($keyEvent)
+}
+
+function Get-LegendGradientCount($Canvas) {
+    $visual = [System.Windows.Media.DrawingVisual]::new()
+    $context = $visual.RenderOpen()
+    [void][Pendulum.App.PendulumCanvasControl].GetMethod('OnRender', [System.Reflection.BindingFlags]'Instance,NonPublic').Invoke($Canvas, @($context))
+    $context.Close()
+    return @($visual.Drawing.Children | Where-Object {
+        $_ -is [System.Windows.Media.GeometryDrawing] -and $_.Brush -is [System.Windows.Media.LinearGradientBrush]
+    }).Count
+}
+
 function Send-Click($Button) {
     $Button.RaiseEvent([System.Windows.RoutedEventArgs]::new([System.Windows.Controls.Primitives.ButtonBase]::ClickEvent))
 }
@@ -259,8 +276,8 @@ try {
             if ([string]::IsNullOrWhiteSpace($control.ToolTip)) { throw "$($control.GetType().Name) '$($control.Name)' has no tooltip" }
         }
     }
-    Assert-Equal 'stepper tooltip shows step and unit' $window.FindName('Length1Field').FindName('IncreaseButton').ToolTip 'Increase by 10 mm.'
-    Assert-Equal 'delta stepper tooltip shows unit' $window.FindName('DeltaField').FindName('DecreaseButton').ToolTip 'Decrease by 0.001°.'
+    Assert-Equal 'stepper tooltip shows step and unit' $window.FindName('Length1Field').FindName('IncreaseButton').ToolTip 'Increase by 10 mm (Up arrow in the field).'
+    Assert-Equal 'delta stepper tooltip shows unit' $window.FindName('DeltaField').FindName('DecreaseButton').ToolTip 'Decrease by 0.001° (Down arrow in the field).'
 
     $fields = @{}
     foreach ($child in (Get-VisualChildren $window)) {
@@ -366,7 +383,51 @@ try {
     $lengthField.Text = '6000'
     Send-Enter $lengthField
     Assert-Equal 'field shows bound when the value is unchanged' $lengthField.Text '2000.0'
+
+    $message = $window.FindName('FieldMessage')
+    Assert-Equal 'range message' $message.Text 'Length Pen1 mm: allowed range is 10 to 2000 mm.'
+    $lengthField.Text = '500'
+    Send-Enter $lengthField
+    Assert-Equal 'valid entry clears its message' $message.Text ''
+    Send-Arrow $lengthField 'Up'
+    Assert-Near 'Up arrow increases the value' $viewModel.Settings.Length1Millimeters 510
+    Send-Arrow $lengthField 'Down'
+    Assert-Near 'Down arrow decreases the value' $viewModel.Settings.Length1Millimeters 500
+    $lengthField.Text = '600'
+    Send-Arrow $lengthField 'Up'
+    Assert-Near 'arrow steps from the typed value' $viewModel.Settings.Length1Millimeters 610
     $viewModel.Settings.Length1Millimeters = 500
+
+    [void]$fields['Weight1Kg'].Focus()
+    $fields['Weight1Kg'].Text = '0,5'
+    Send-Enter $fields['Weight1Kg']
+    Assert-Near 'decimal comma is refused' $viewModel.Settings.Weight1Kg 1
+    Assert-Equal 'decimal comma message' $message.Text 'Weight Pen1 kg: use a point for decimals, kept 1.000.'
+    Send-Arrow $lengthField 'Up'
+    Assert-Equal 'another valid field keeps the message' $message.Text 'Weight Pen1 kg: use a point for decimals, kept 1.000.'
+    Send-Arrow $lengthField 'Down'
+    $fields['Friction'].Text = 'abc'
+    Send-Enter $fields['Friction']
+    Assert-Equal 'latest message is shown' $message.Text 'Damping 1/s: not a number, kept 0.000.'
+    Assert-Equal 'replaced message is cleared from its field' $window.FindName('Weight1Field').Message ''
+    $fields['Friction'].Text = '0'
+    Send-Enter $fields['Friction']
+    Assert-Equal 'message is cleared' $message.Text ''
+
+    $speedField = $window.FindName('TimeScaleField')
+    for ($press = 0; $press -lt 30; $press++) { Send-Click $speedField.FindName('IncreaseButton') }
+    Assert-Equal 'stepping exactly to the limit' $viewModel.Settings.SimulationSpeed 4
+    Assert-Equal 'reaching the limit shows no message' $message.Text ''
+    Send-Click $speedField.FindName('IncreaseButton')
+    Assert-Equal 'stepping past the limit shows the range' $message.Text 'Time scale: allowed range is 0.1 to 4×.'
+    $viewModel.Settings.SimulationSpeed = 1
+
+    Assert-Equal 'legend is hidden by default' (Get-LegendGradientCount $window.FindName('Panel1Canvas')) 0
+    $viewModel.ColorBySpeed = $true
+    foreach ($canvasName in @('Panel1Canvas', 'Panel2Canvas')) {
+        Assert-Equal "$canvasName shows the speed legend" (Get-LegendGradientCount $window.FindName($canvasName)) 1
+    }
+    $viewModel.ColorBySpeed = $false
 
     foreach ($panel in $viewModel.Panels) { $panel.SecondArmEnabled = $true }
     $canvas = $window.FindName('Panel1Canvas')

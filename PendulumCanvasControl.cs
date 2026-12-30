@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Windows;
 using System.Windows.Media;
 
@@ -67,9 +68,36 @@ public sealed class PendulumCanvasControl : FrameworkElement
 
         if (Model == null || ActualWidth <= 20 || ActualHeight <= 20) return;
 
-        var state = Model.State;
-        var parameters = Model.Parameters;
-        var kinematics = Model.GetKinematics(Mode);
+        DrawPendulum(dc, Model);
+        if (ColorBySpeed) DrawSpeedLegend(dc);
+    }
+
+    private void DrawSpeedLegend(DrawingContext dc)
+    {
+        const double margin = 12;
+        const double barWidth = 100;
+        const double barHeight = 8;
+        double left = ActualWidth - margin - barWidth;
+        double top = ActualHeight - margin - barHeight;
+
+        var gradient = new LinearGradientBrush(SpeedScale.ColorFor(0), SpeedScale.ColorFor(SpeedScale.MaximumMps), 0);
+        dc.DrawRectangle(gradient, null, new Rect(left, top, barWidth, barHeight));
+
+        var minimum = CreateLegendText("0");
+        var maximum = CreateLegendText($"{SpeedScale.MaximumMps:0}+ m/s");
+        dc.DrawText(minimum, new Point(left, top - minimum.Height - 2));
+        dc.DrawText(maximum, new Point(left + barWidth - maximum.Width, top - maximum.Height - 2));
+    }
+
+    private FormattedText CreateLegendText(string text)
+        => new(text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface("Segoe UI"), 11,
+            new SolidColorBrush(Color.FromRgb(169, 181, 199)), VisualTreeHelper.GetDpi(this).PixelsPerDip);
+
+    private void DrawPendulum(DrawingContext dc, DualPendulumModel model)
+    {
+        var state = model.State;
+        var parameters = model.Parameters;
+        var kinematics = model.GetKinematics(Mode);
 
         double pivotX = ActualWidth * 0.5;
         double pivotY = ActualHeight * 0.34;

@@ -230,7 +230,7 @@ Each panel has its own second-arm toggle. Lock controls, in-canvas angle/height 
 - Support keyboard arrow keys for increment/decrement.
 - Use explicit step values per control.
 - Typed values apply on Enter or when the field loses focus, then are clamped to the defined bounds.
-- Show an inline validation state for invalid or out-of-range values.
+- Out-of-range values are limited to the nearest allowed value; text that is not a number is refused. Either case highlights the field and shows a message beside the Start and Reset buttons.
 
 Recommended initial ranges:
 - Time scale: 0.1×–4.0×, default 1.0×, step 0.1×.
@@ -257,7 +257,7 @@ All controls receive tooltips explaining units, behavior, and keyboard operation
 
 When color-by-speed is enabled:
 - Map absolute or magnitude-based COM speed to a bounded gradient.
-- Provide a legend or hover tooltip with speed ranges.
+- Show a gradient legend in the lower-right corner of each canvas while the option is on.
 - Preserve the selected pendulum visual treatment.
 
 ## 11. Rendering

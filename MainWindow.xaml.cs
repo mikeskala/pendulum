@@ -17,6 +17,7 @@ public partial class MainWindow : Window
     private TimeSpan? _lastRenderingTime;
     private TimeSpan _fpsWindowStart;
     private int _fpsFrameCount;
+    private NumericStepper? _messageField;
 
     public MainWindow()
     {
@@ -53,6 +54,23 @@ public partial class MainWindow : Window
             _fpsFrameCount = 0;
             _fpsWindowStart = now;
         }
+    }
+
+    // One line shows the latest message; accepting a value only clears that field's own message.
+    private void OnFieldMessageChanged(object sender, RoutedEventArgs e)
+    {
+        var field = (NumericStepper)e.OriginalSource;
+        if (field.Message == "")
+        {
+            if (field != _messageField) return;
+            _messageField = null;
+            FieldMessage.Text = "";
+            return;
+        }
+
+        if (field != _messageField) _messageField?.ClearMessage();
+        _messageField = field;
+        FieldMessage.Text = $"{field.Label}: {field.Message}";
     }
 
     private void SelectPanel1(object sender, MouseButtonEventArgs e)

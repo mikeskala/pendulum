@@ -20,7 +20,7 @@
                 </TextBlock.Style>
             </TextBlock>
         </StackPanel>
-        <TextBox x:Name="ValueBox" Grid.Column="1" LostFocus="OnFieldLostFocus" KeyDown="OnFieldKeyDown" ToolTip="{Binding FieldToolTip, RelativeSource={RelativeSource AncestorType=UserControl}}"/>
+        <TextBox x:Name="ValueBox" Grid.Column="1" LostFocus="OnFieldLostFocus" KeyDown="OnFieldKeyDown" PreviewKeyDown="OnFieldPreviewKeyDown" ToolTip="{Binding FieldToolTip, RelativeSource={RelativeSource AncestorType=UserControl}}"/>
         <StackPanel Grid.Column="2" Orientation="Horizontal">
             <ContentPresenter Content="{Binding Icon, RelativeSource={RelativeSource AncestorType=UserControl}}"/>
             <Button x:Name="DecreaseButton" Content="−" Width="28" Click="OnDecrease"/>

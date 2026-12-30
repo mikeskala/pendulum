@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 
 namespace Pendulum.App;
 
@@ -38,6 +39,11 @@ public partial class NumericStepper : UserControl
     public static readonly DependencyProperty IconProperty = DependencyProperty.Register(
         nameof(Icon), typeof(object), typeof(NumericStepper), new PropertyMetadata(null));
 
+    public static readonly RoutedEvent MessageChangedEvent = EventManager.RegisterRoutedEvent(
+        nameof(MessageChanged), RoutingStrategy.Bubble, typeof(RoutedEventHandler), typeof(NumericStepper));
+
+    private static readonly Brush MessageBrush = CreateMessageBrush();
+
     public NumericStepper()
     {
         InitializeComponent();
@@ -55,6 +61,24 @@ public partial class NumericStepper : UserControl
     public string? FieldToolTip { get => (string?)GetValue(FieldToolTipProperty); set => SetValue(FieldToolTipProperty, value); }
     public object? Icon { get => GetValue(IconProperty); set => SetValue(IconProperty, value); }
 
+    public event RoutedEventHandler MessageChanged
+    {
+        add => AddHandler(MessageChangedEvent, value);
+        remove => RemoveHandler(MessageChangedEvent, value);
+    }
+
+    /// <summary>Explains why the last entry was changed or refused; empty when it was accepted.</summary>
+    public string Message { get; private set; } = "";
+
+    private static Brush CreateMessageBrush()
+    {
+        var brush = new SolidColorBrush(Color.FromRgb(255, 185, 107));
+        brush.Freeze();
+        return brush;
+    }
+
+    private static string Plain(double number) => number.ToString("0.###", CultureInfo.InvariantCulture);
+
     private string DisplayText => Value.ToString(Format, CultureInfo.InvariantCulture);
 
     private static void OnDisplayChanged(DependencyObject sender, DependencyPropertyChangedEventArgs e)
@@ -65,9 +89,9 @@ public partial class NumericStepper : UserControl
 
     private void ShowStepDescription()
     {
-        string step = WithUnit(Step.ToString("0.###", CultureInfo.InvariantCulture));
-        DecreaseButton.ToolTip = $"Decrease by {step}.";
-        IncreaseButton.ToolTip = $"Increase by {step}.";
+        string step = WithUnit(Plain(Step));
+        DecreaseButton.ToolTip = $"Decrease by {step} (Down arrow in the field).";
+        IncreaseButton.ToolTip = $"Increase by {step} (Up arrow in the field).";
     }
 
     private string WithUnit(string number) => Unit is "" or "°" or "×" ? number + Unit : $"{number} {Unit}";
@@ -81,17 +105,40 @@ public partial class NumericStepper : UserControl
 
         if (double.TryParse(ValueBox.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out double entered) && double.IsFinite(entered))
             Apply(entered);
+        else
+            ShowMessage($"{(ValueBox.Text.Contains(',') ? "use a point for decimals" : "not a number")}, kept {DisplayText}.");
         ShowValue();
     }
 
     private void StepBy(double amount)
     {
         Commit();
-        Apply(Value + amount);
+        // Rounding stops repeated steps from accumulating errors that would overshoot a limit.
+        Apply(Math.Round(Value + amount, 10));
     }
 
-    // SetCurrentValue keeps the binding in place.
-    private void Apply(double value) => SetCurrentValue(ValueProperty, Range.Clamp(value));
+    private void Apply(double value)
+    {
+        double allowed = Range.Clamp(value);
+        SetCurrentValue(ValueProperty, allowed); // Keeps the binding in place.
+        ShowMessage(allowed == value ? "" : $"allowed range is {Plain(Range.Minimum)} to {WithUnit(Plain(Range.Maximum))}.");
+    }
+
+    /// <summary>Removes the message without notifying, for when another field's message replaces it.</summary>
+    public void ClearMessage()
+    {
+        Message = "";
+        ValueBox.ClearValue(BorderBrushProperty);
+    }
+
+    private void ShowMessage(string message)
+    {
+        if (Message == message) return;
+        ClearMessage();
+        Message = message;
+        if (message != "") ValueBox.BorderBrush = MessageBrush;
+        RaiseEvent(new RoutedEventArgs(MessageChangedEvent, this));
+    }
 
     private void OnFieldLostFocus(object sender, RoutedEventArgs e) => Commit();
 
@@ -100,6 +147,15 @@ public partial class NumericStepper : UserControl
         if (e.Key != Key.Enter) return;
         Commit();
         ValueBox.SelectAll();
+        e.Handled = true;
+    }
+
+    // The text box handles arrow keys itself, so they are only available while tunneling.
+    private void OnFieldPreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key is not (Key.Up or Key.Down)) return;
+        StepBy(e.Key == Key.Up ? Step : -Step);
+        ValueBox.CaretIndex = ValueBox.Text.Length;
         e.Handled = true;
     }
 
