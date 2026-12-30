@@ -54,6 +54,15 @@ public partial class MainWindow : Window
         }
     }
 
+    private void CommitFieldOnEnter(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter || e.OriginalSource is not TextBox field) return;
+
+        field.GetBindingExpression(TextBox.TextProperty)?.UpdateSource();
+        field.SelectAll();
+        e.Handled = true;
+    }
+
     private void SelectPanel1(object sender, System.Windows.Input.MouseButtonEventArgs e)
         => _viewModel.SelectPanel(1);
 

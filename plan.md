@@ -229,7 +229,7 @@ Each panel has its own second-arm toggle. Lock controls, in-canvas angle/height 
 - Add minus and plus buttons to every editable input.
 - Support keyboard arrow keys for increment/decrement.
 - Use explicit step values per control.
-- Keep text entry usable while ensuring the value remains within defined bounds.
+- Typed values apply on Enter or when the field loses focus, then are clamped to the defined bounds.
 - Show an inline validation state for invalid or out-of-range values.
 
 Recommended initial ranges:

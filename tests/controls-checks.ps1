@@ -46,6 +46,13 @@ function Get-VisualChildren($Parent) {
     }
 }
 
+function Send-Enter($Field) {
+    $source = [System.Windows.PresentationSource]::FromVisual($Field)
+    $keyEvent = [System.Windows.Input.KeyEventArgs]::new([System.Windows.Input.Keyboard]::PrimaryDevice, $source, 0, [System.Windows.Input.Key]::Enter)
+    $keyEvent.RoutedEvent = [System.Windows.Input.Keyboard]::KeyDownEvent
+    $Field.RaiseEvent($keyEvent)
+}
+
 function Assert-GaugeMatchesPanel($Window, $ViewModel) {
     $panel = $ViewModel.SelectedPanel
     $state = $panel.Model.State
@@ -274,11 +281,32 @@ try {
     Assert-Near 'infinite friction is ignored' $viewModel.Friction 0
     [void]$fields['Friction'].Focus()
     $fields['Friction'].Text = '100'
-    Assert-Near 'entered friction is bounded' $viewModel.Friction 20
+    Assert-Near 'friction is not applied while typing' $viewModel.Friction 0
     [void]$fields['Delta'].Focus()
     $window.UpdateLayout()
+    Assert-Near 'entered friction is bounded' $viewModel.Friction 20
     Assert-Equal 'friction field shows applied bound' $fields['Friction'].Text '20.000'
     $viewModel.Friction = 0
+
+    $lengthField = $fields['Length1Millimeters']
+    [void]$lengthField.Focus()
+    $lengthField.SelectAll()
+    $lengthField.SelectedText = ''
+    foreach ($character in '1', '5', '0', '0') {
+        $lengthField.CaretIndex = $lengthField.Text.Length
+        $lengthField.SelectedText = $character
+        Assert-Near 'length is not applied while typing' $viewModel.Length1Millimeters 500
+    }
+    Assert-Equal 'typed text is not rewritten' $lengthField.Text '1500'
+    Send-Enter $lengthField
+    Assert-Near 'Enter applies typed length' $viewModel.Length1Millimeters 1500
+    $lengthField.Text = '5000'
+    Send-Enter $lengthField
+    Assert-Near 'Enter clamps typed length' $viewModel.Length1Millimeters 2000
+    $lengthField.Text = '6000'
+    Send-Enter $lengthField
+    Assert-Equal 'field shows bound when the value is unchanged' $lengthField.Text '2000.0'
+    $viewModel.Length1Millimeters = 500
 
     foreach ($panel in $viewModel.Panels) { $panel.SecondArmEnabled = $true }
     $canvas = $window.FindName('Panel1Canvas')
@@ -328,6 +356,7 @@ try {
     $deltaStepper.Children[2].Command.Execute($deltaStepper.Children[2].CommandParameter)
     Assert-Near 'positive delta stepper' $viewModel.Delta 0
     $fields['Delta'].Text = '0.00001'
+    Send-Enter $fields['Delta']
     Assert-Near 'small delta is editable' $viewModel.Delta 0.00001
     Assert-Equal 'small delta is displayed' $fields['Delta'].Text '0.00001'
 
