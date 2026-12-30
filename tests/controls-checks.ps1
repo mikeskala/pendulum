@@ -120,8 +120,12 @@ try {
     $window.UpdateLayout()
     Assert-Equal 'panel 2 can be shown' $window.FindName('Panel2Canvas').IsVisible $true
     if ($window.FindName('Panel1Canvas').ActualWidth -ge $window.FindName('TopPanelsGrid').ActualWidth * 0.6) { throw 'Panel 1 must return to one column when panel 2 is shown' }
+    $viewModel.SelectPanel(2)
     $viewModel.Panel2Visible = $false
     $window.UpdateLayout()
+    Assert-Equal 'hiding panel 2 selects panel 1' $viewModel.SelectedPanel.Number 1
+    Assert-Equal 'panel 1 is highlighted after hiding panel 2' $viewModel.Panels[0].IsSelected $true
+    Assert-Equal 'panel 2 is not highlighted after hiding' $viewModel.Panels[1].IsSelected $false
     foreach ($panel in $viewModel.Panels) {
         Assert-Equal "panel $($panel.Number) second arm defaults off" $panel.SecondArmEnabled $false
         Assert-Equal "panel $($panel.Number) defaults to upper-arm-only mode" $panel.Mode ([Pendulum.App.PendulumMode]::UpperArmOnly)

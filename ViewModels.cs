@@ -264,7 +264,15 @@ public sealed class MainViewModel : ObservableObject
 
     public bool GaugesVisible { get => _gaugesVisible; set => Set(ref _gaugesVisible, value); }
     public bool ColorBySpeed { get => _colorBySpeed; set => Set(ref _colorBySpeed, value); }
-    public bool Panel2Visible { get => _panel2Visible; set => Set(ref _panel2Visible, value); }
+    public bool Panel2Visible
+    {
+        get => _panel2Visible;
+        set
+        {
+            Set(ref _panel2Visible, value);
+            if (!value) SelectPanel(1); // Telemetry must not follow a hidden panel.
+        }
+    }
     public bool IsRunning { get => _isRunning; private set => Set(ref _isRunning, value); }
 
     public double FrameFps
