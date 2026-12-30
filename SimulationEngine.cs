@@ -18,8 +18,6 @@ public sealed class SimulationEngine
 
     public bool IsRunning { get; private set; }
     public double SimulationSpeed { get; set; } = 1.0;
-    public DualPendulumModel Panel1 => _panel1;
-    public DualPendulumModel Panel2 => _panel2;
 
     // Simulated time not yet integrated; always less than one fixed step after Advance
     public double AccumulatedSeconds { get; private set; }

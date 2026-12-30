@@ -7,7 +7,6 @@
     <Window.Resources>
         <SolidColorBrush x:Key="PanelBrush" Color="#172238"/>
         <SolidColorBrush x:Key="PanelBorder" Color="#33445F"/>
-        <SolidColorBrush x:Key="AccentBrush" Color="#50A7FF"/>
         <SolidColorBrush x:Key="TextBrush" Color="#F2F6FC"/>
         <Style TargetType="TextBlock"><Setter Property="Foreground" Value="{StaticResource TextBrush}"/><Setter Property="VerticalAlignment" Value="Center"/></Style>
         <Style TargetType="TextBox"><Setter Property="Foreground" Value="{StaticResource TextBrush}"/><Setter Property="Background" Value="#111B2E"/><Setter Property="BorderBrush" Value="#455873"/><Setter Property="Padding" Value="5,3"/><Setter Property="VerticalContentAlignment" Value="Center"/><Setter Property="HorizontalContentAlignment" Value="Right"/></Style>
@@ -35,7 +34,6 @@
                 </DataTrigger>
             </Style.Triggers>
         </Style>
-        <Style TargetType="ProgressBar"><Setter Property="Height" Value="12"/><Setter Property="Foreground" Value="{StaticResource AccentBrush}"/><Setter Property="Background" Value="#25324A"/><Setter Property="BorderThickness" Value="0"/></Style>
         <Style x:Key="FieldIcon" TargetType="TextBlock"><Setter Property="Width" Value="32"/><Setter Property="FontSize" Value="26"/><Setter Property="TextAlignment" Value="Center"/><Setter Property="VerticalAlignment" Value="Center"/></Style>
         <DrawingImage x:Key="WeightIcon">
             <DrawingImage.Drawing>

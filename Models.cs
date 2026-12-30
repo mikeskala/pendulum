@@ -39,12 +39,9 @@ public struct PendulumState
 
 public sealed record Kinematics(
     double Angle1Degrees,
-    double Angle2Degrees,
     double HeightMeters,
     double HorizontalSpeedMps,
-    double VerticalSpeedMps,
-    double Theta1Rad,
-    double Theta2Rad);
+    double VerticalSpeedMps);
 
 public sealed class DualPendulumModel
 {
@@ -213,12 +210,9 @@ public sealed class DualPendulumModel
 
         return new Kinematics(
             theta1 * 180.0 / Math.PI,
-            theta2 * 180.0 / Math.PI,
             -yCom,
             vxCom,
-            -vyCom,
-            theta1,
-            theta2);
+            -vyCom);
     }
 
     private readonly record struct PendulumDerivative(

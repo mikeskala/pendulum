@@ -27,7 +27,6 @@ public sealed class PendulumPanelViewModel : ObservableObject
     private bool _isSelected;
     private bool _secondArmEnabled;
     private double _angle1Degrees;
-    private double _angle2Degrees;
     private double _heightMillimeters;
     private double _horizontalSpeed;
     private double _verticalSpeed;
@@ -63,7 +62,6 @@ public sealed class PendulumPanelViewModel : ObservableObject
     public PendulumMode Mode => SecondArmEnabled ? PendulumMode.FullDual : PendulumMode.UpperArmOnly;
 
     public double Angle1Degrees { get => _angle1Degrees; private set => Set(ref _angle1Degrees, value); }
-    public double Angle2Degrees { get => _angle2Degrees; private set => Set(ref _angle2Degrees, value); }
     public double HeightMillimeters { get => _heightMillimeters; private set => Set(ref _heightMillimeters, value); }
     public double HorizontalSpeed { get => _horizontalSpeed; private set => Set(ref _horizontalSpeed, value); }
     public double VerticalSpeed { get => _verticalSpeed; private set => Set(ref _verticalSpeed, value); }
@@ -72,7 +70,6 @@ public sealed class PendulumPanelViewModel : ObservableObject
     {
         var kinematics = _model.GetKinematics(Mode);
         Angle1Degrees = kinematics.Angle1Degrees;
-        Angle2Degrees = kinematics.Angle2Degrees;
         HeightMillimeters = kinematics.HeightMeters * 1000.0;
         var state = _model.State;
         var length = _model.Parameters.Length1Meters;
@@ -99,14 +96,12 @@ public sealed class GaugeViewModel : ObservableObject
         set
         {
             Set(ref _value, value);
-            Notify(nameof(Percentage));
             Notify(nameof(IsOutOfRange));
         }
     }
 
     public double Minimum { get; init; } = 0;
     public double Maximum { get; init; } = 5;
-    public double Percentage => Math.Clamp((_value - Minimum) / (Maximum - Minimum) * 100.0, 0, 100);
     public bool IsOutOfRange => _value < Minimum || _value > Maximum;
 }
 
@@ -126,7 +121,6 @@ public sealed class MainViewModel : ObservableObject
     private bool _panel2Visible;
     private bool _isRunning;
     private double _frameFps;
-    private double _selectedHeight;
 
     private readonly PendulumPanelViewModel[] _panels;
     private PendulumPanelViewModel _selectedPanel;
@@ -158,7 +152,6 @@ public sealed class MainViewModel : ObservableObject
             else StartCommand.Execute(null);
         });
         ResetCommand = new RelayCommand(_ => Reset());
-        SelectPanelCommand = new RelayCommand(parameter => SelectPanel(Convert.ToInt32(parameter)));
         StepCommand = new RelayCommand(StepNumeric); 
     }
 
@@ -186,7 +179,6 @@ public sealed class MainViewModel : ObservableObject
     public RelayCommand StopCommand { get; }
     public RelayCommand ToggleRunCommand { get; }
     public RelayCommand ResetCommand { get; }
-    public RelayCommand SelectPanelCommand { get; }
     public RelayCommand StepCommand { get; }
 
     public double SimulationSpeed
@@ -281,12 +273,6 @@ public sealed class MainViewModel : ObservableObject
         set => Set(ref _frameFps, value);
     }
 
-    public double SelectedHeightMillimeters
-    {
-        get => _selectedHeight;
-        private set => Set(ref _selectedHeight, value);
-    }
-
     public void Advance(double elapsedSeconds)
     {
         Engine.Advance(elapsedSeconds, _panels[0].Mode, _panels[1].Mode);
@@ -312,7 +298,6 @@ public sealed class MainViewModel : ObservableObject
 
     private void RefreshSelected()
     {
-        SelectedHeightMillimeters = SelectedPanel.HeightMillimeters;
         HorizontalGauge.Value = Math.Abs(SelectedPanel.HorizontalSpeed);
         VerticalGauge.Value = Math.Abs(SelectedPanel.VerticalSpeed);
     }
@@ -389,7 +374,6 @@ public sealed class MainViewModel : ObservableObject
             case "Delta": Delta += amount; break;
             case "Friction": Friction += amount; break;
             case "SimulationSpeed": SimulationSpeed += amount; break;
-            case "TimeScale": SimulationSpeed += amount; break;
         }
     }
 

@@ -11,9 +11,6 @@
 
   <ItemGroup>
     <Resource Include="assets\pendulum.ico" />
-    <Compile Remove="src\Pendulum.App\**\*.cs" />
-    <Page Remove="src\Pendulum.App\**\*.xaml" />
-    <ApplicationDefinition Remove="src\Pendulum.App\**\*.xaml" />
   </ItemGroup>
 
 </Project>

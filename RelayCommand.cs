@@ -6,21 +6,20 @@ namespace Pendulum.App;
 public sealed class RelayCommand : ICommand
 {
     private readonly Action<object?> _execute;
-    private readonly Predicate<object?>? _canExecute;
 
-    public RelayCommand(Action<object?> execute, Predicate<object?>? canExecute = null)
+    public RelayCommand(Action<object?> execute)
     {
         _execute = execute;
-        _canExecute = canExecute;
     }
 
+    // Commands are always available, so this event is never raised.
     public event EventHandler? CanExecuteChanged
     {
-        add => CommandManager.RequerySuggested += value;
-        remove => CommandManager.RequerySuggested -= value;
+        add { }
+        remove { }
     }
 
-    public bool CanExecute(object? parameter) => _canExecute?.Invoke(parameter) ?? true;
+    public bool CanExecute(object? parameter) => true;
 
     public void Execute(object? parameter) => _execute(parameter);
 }
